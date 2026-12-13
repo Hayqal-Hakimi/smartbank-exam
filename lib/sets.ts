@@ -16,8 +16,18 @@ export function getSetType(value: SetType) {
   return SET_TYPES.find((s) => s.value === value)
 }
 
-export function buildPool(bab: string[], jenis: SetType): Question[] {
-  return QUESTIONS.filter((q) => bab.includes(q.babUtama) && (jenis === 'campur' || q.jenis === jenis))
+export function buildPool(bab: string[], jenis: SetType, hanyaJawapan = false): Question[] {
+  return QUESTIONS.filter(
+    (q) => bab.includes(q.babUtama) && (jenis === 'campur' || q.jenis === jenis) && adaJawapan(q, hanyaJawapan),
+  )
+}
+
+export function adaJawapan(q: Question, hanyaJawapan: boolean): boolean {
+  return !hanyaJawapan || q.jawapan !== 'tiada'
+}
+
+export function parseHanyaJawapan(raw: string | null | undefined): boolean {
+  return raw === '1'
 }
 
 export function totalMarkah(pool: Question[]): number {

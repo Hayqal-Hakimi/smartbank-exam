@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ChevronLeft, FileDown } from 'lucide-react'
-import { QUESTIONS, getChapter, type Question } from '@/lib/mock-data'
-import { parseBabParam } from '@/lib/sets'
+import { getChapter } from '@/lib/mock-data'
+import { buildPool, isSetType, parseBabParam, parseHanyaJawapan, type SetType } from '@/lib/sets'
 import { ChapterChip, DemoNote, PageTitle } from '@/components/shared'
 import { QuestionCard } from '@/components/question-card'
 import { Button } from '@/components/ui/button'
@@ -14,24 +14,18 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
-const JENIS = { campur: 'Campur', objektif: 'Objektif', subjektif: 'Subjektif' } as const
-type Jenis = keyof typeof JENIS
-
-function isJenis(v: string | null): v is Jenis {
-  return v === 'campur' || v === 'objektif' || v === 'subjektif'
-}
+const NAMA: Record<SetType, string> = { campur: 'Campur', objektif: 'Objektif', subjektif: 'Subjektif' }
 
 export default async function PantasPage({ searchParams }: Props) {
   const sp = await searchParams
   const bab = parseBabParam(typeof sp.bab === 'string' ? sp.bab : null)
   const jenisParam = typeof sp.jenis === 'string' ? sp.jenis : null
+  const hanyaJawapan = parseHanyaJawapan(typeof sp.jawapan === 'string' ? sp.jawapan : null)
 
-  if (bab.length === 0 || !isJenis(jenisParam)) redirect('/')
+  if (bab.length === 0 || !isSetType(jenisParam)) redirect('/')
 
-  const senarai: Question[] = QUESTIONS.filter(
-    (q) => bab.includes(q.babUtama) && (jenisParam === 'campur' || q.jenis === jenisParam),
-  )
-  const query = `bab=${bab.join(',')}&jenis=${jenisParam}`
+  const senarai = buildPool(bab, jenisParam, hanyaJawapan)
+  const query = `bab=${bab.join(',')}&jenis=${jenisParam}${hanyaJawapan ? '&jawapan=1' : ''}`
 
   return (
     <div className="flex flex-col gap-3">
@@ -45,7 +39,7 @@ export default async function PantasPage({ searchParams }: Props) {
 
       <PageTitle
         title="Soalan anda"
-        description={`${senarai.length} soalan ${JENIS[jenisParam]} daripada ${bab.length} bab.`}
+        description={`${senarai.length} soalan ${NAMA[jenisParam]} daripada ${bab.length} bab.`}
       />
 
       <p className="flex flex-wrap items-center gap-1">
@@ -60,7 +54,7 @@ export default async function PantasPage({ searchParams }: Props) {
       {senarai.length === 0 ? (
         <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed bg-surface p-4">
           <p className="text-sm leading-relaxed text-muted">
-            {`Tiada soalan ${JENIS[jenisParam].toLowerCase()} dalam bab yang dipilih.`}
+            {`Tiada soalan ${NAMA[jenisParam].toLowerCase()}${hanyaJawapan ? ' yang ada jawapan' : ''} dalam bab yang dipilih.`}
           </p>
           <Link href="/" className="text-sm font-semibold text-primary">
             Pilih jenis lain

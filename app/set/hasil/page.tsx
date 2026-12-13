@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ChevronLeft, FileDown } from 'lucide-react'
-import { buildPool, getSetType, isSetType, parseBabParam, totalMarkah } from '@/lib/sets'
+import { buildPool, getSetType, isSetType, parseBabParam, parseHanyaJawapan, totalMarkah } from '@/lib/sets'
 import { AnswerBadge, ChapterChip, DemoNote, LockNote, QuestionImagePlaceholder } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 
@@ -16,11 +16,12 @@ export default async function SetResultPage({ searchParams }: Props) {
   const sp = await searchParams
   const bab = parseBabParam(typeof sp.bab === 'string' ? sp.bab : null)
   const jenis = isSetType(typeof sp.jenis === 'string' ? sp.jenis : null) ? (sp.jenis as string) : null
+  const hanyaJawapan = parseHanyaJawapan(typeof sp.jawapan === 'string' ? sp.jawapan : null)
 
   if (bab.length === 0 || jenis === null || !isSetType(jenis)) redirect('/set')
 
   const spesifikasi = getSetType(jenis)
-  const pool = buildPool(bab, jenis)
+  const pool = buildPool(bab, jenis, hanyaJawapan)
   const markah = totalMarkah(pool)
   const tiadaSkema = pool.filter((q) => q.jawapan === 'tiada').length
 

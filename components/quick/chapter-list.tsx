@@ -4,8 +4,8 @@ import { useState } from 'react'
 import { PageTitle } from '@/components/shared'
 import { ChapterAccordion } from '@/components/chapter-accordion'
 import { JenisPicker, type JenisOpsyen } from '@/components/jenis-picker'
-import { buttonVariants } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { TapisJawapan } from '@/components/tapis-jawapan'
+import { BarLihat } from '@/components/bar-lihat'
 
 const MIN_BAB = 2
 const MAX_BAB = 3
@@ -21,10 +21,13 @@ const JENIS: JenisOpsyen[] = [
 export function ChapterList() {
   const [dipilih, setDipilih] = useState<string[]>([])
   const [jenis, setJenis] = useState<JenisSoalan | null>(null)
+  const [hanyaJawapan, setHanyaJawapan] = useState(false)
 
   const cukupBab = dipilih.length >= MIN_BAB
   const sedia = cukupBab && jenis !== null
-  const href = sedia ? `/pantas?bab=${dipilih.join(',')}&jenis=${jenis}` : '/'
+  const href = sedia
+    ? `/pantas?bab=${dipilih.join(',')}&jenis=${jenis}${hanyaJawapan ? '&jawapan=1' : ''}`
+    : '/'
 
   return (
     <div className="flex flex-1 flex-col gap-4">
@@ -41,18 +44,13 @@ export function ChapterList() {
         nota={!cukupBab ? `Pilih ${MIN_BAB} bab dahulu` : undefined}
       />
 
-      <div className="sticky bottom-16 z-10 mt-auto -mx-4 flex flex-col gap-1 border-t bg-surface px-4 py-3">
-        <a
-          href={href}
-          aria-disabled={!sedia}
-          className={cn(buttonVariants(), 'w-full', !sedia && 'pointer-events-none opacity-50')}
-        >
-          Lihat soalan
-        </a>
-        {!sedia && (
-          <p className="text-xs text-muted">{cukupBab ? 'Pilih jenis soalan.' : `Pilih sekurang-kurangnya ${MIN_BAB} bab.`}</p>
-        )}
-      </div>
+      <TapisJawapan aktif={hanyaJawapan} onTukar={setHanyaJawapan} />
+
+      <BarLihat
+        href={href}
+        sedia={sedia}
+        nota={cukupBab ? 'Pilih jenis soalan.' : `Pilih sekurang-kurangnya ${MIN_BAB} bab.`}
+      />
     </div>
   )
 }
