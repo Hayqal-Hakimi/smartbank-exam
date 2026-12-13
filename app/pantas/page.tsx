@@ -54,7 +54,7 @@ export default async function PantasPage({ searchParams }: Props) {
       {senarai.length === 0 ? (
         <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed bg-surface p-4">
           <p className="text-sm leading-relaxed text-muted">
-            {`Tiada soalan ${NAMA[jenisParam].toLowerCase()}${hanyaJawapan ? ' yang ada jawapan' : ''} dalam bab yang dipilih.`}
+            {`Tiada soalan ${NAMA[jenisParam].toLowerCase()}${hanyaJawapan ? ' yang ada skema' : ''} dalam bab yang dipilih.`}
           </p>
           <Link href="/" className="text-sm font-semibold text-primary">
             Pilih jenis lain
