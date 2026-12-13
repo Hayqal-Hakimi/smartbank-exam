@@ -1,11 +1,11 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Lock } from 'lucide-react'
 import { QUESTIONS, filterQuery, filterQuestions, type TypeFilter } from '@/lib/mock-data'
 import { ChapterPicker } from '@/components/quick/chapter-picker'
-import { QuestionCard, QuestionCardSkeleton } from '@/components/question-card'
+import { QuestionCard } from '@/components/question-card'
 import { PageTitle } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -15,8 +15,6 @@ const TYPE_OPTIONS: { value: TypeFilter; label: string }[] = [
   { value: 'objektif', label: 'Objektif' },
   { value: 'subjektif', label: 'Subjektif' },
 ]
-
-const DEMO_LOAD_MS = 800
 
 export function QuickQuestions({
   initialBab,
@@ -28,12 +26,6 @@ export function QuickQuestions({
   const router = useRouter()
   const [bab, setBabState] = useState(initialBab)
   const [jenis, setJenisState] = useState<TypeFilter>(initialJenis)
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    const t = setTimeout(() => setLoading(false), DEMO_LOAD_MS)
-    return () => clearTimeout(t)
-  }, [])
 
   function apply(nextBab: string | null, nextJenis: TypeFilter) {
     setBabState(nextBab)
@@ -76,18 +68,12 @@ export function QuickQuestions({
         </div>
       </div>
 
-      <section className="flex flex-col gap-3" aria-labelledby="hasil" aria-busy={loading}>
+      <section className="flex flex-col gap-3" aria-labelledby="hasil">
         <h2 id="hasil" aria-live="polite" className="text-sm font-semibold">
-          {loading ? 'Memuat soalan…' : `${results.length} soalan`}
+          {`${results.length} soalan`}
         </h2>
 
-        {loading ? (
-          <div className="flex flex-col gap-3">
-            <QuestionCardSkeleton />
-            <QuestionCardSkeleton />
-            <QuestionCardSkeleton />
-          </div>
-        ) : results.length > 0 ? (
+        {results.length > 0 ? (
           <ul className="flex flex-col gap-3">
             {results.map((q) => (
               <li key={q.id}>

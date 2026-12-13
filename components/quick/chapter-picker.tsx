@@ -2,8 +2,10 @@
 
 import { useId, useState } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
-import { CHAPTERS, countQuestionsByChapter, getChapter, type Tingkatan } from '@/lib/mock-data'
+import { CHAPTERS, QUESTIONS, countQuestionsByChapter, getChapter, type Tingkatan } from '@/lib/mock-data'
 import { cn } from '@/lib/utils'
+
+const TINGKATAN: Tingkatan[] = [4, 5]
 
 export function ChapterPicker({
   value,
@@ -12,75 +14,74 @@ export function ChapterPicker({
   value: string | null
   onChange: (kod: string | null) => void
 }) {
-  const [open, setOpen] = useState(false)
-  const panelId = useId()
-  const selected = value ? getChapter(value) : null
-
-  function choose(kod: string | null) {
-    onChange(kod)
-    setOpen(false)
-  }
+  const baseId = useId()
+  const [open, setOpen] = useState<Record<Tingkatan, boolean>>(() => {
+    const t = value ? getChapter(value)?.tingkatan : undefined
+    return { 4: t === 4, 5: t === 5 }
+  })
 
   return (
-    <div className="rounded-lg border bg-surface">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((o) => !o)}
-        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition-colors duration-150 hover:bg-accent"
-      >
-        <span className="flex min-w-0 items-baseline gap-2">
-          <span className="shrink-0 text-xs text-muted">Bab</span>
-          <span className="truncate text-sm font-semibold">
-            {selected ? `${selected.kod} ${selected.nama}` : 'Semua bab'}
-          </span>
-        </span>
-        <ChevronDown
-          aria-hidden="true"
-          className={cn('size-5 shrink-0 text-muted transition-transform duration-150', open && 'rotate-180')}
-        />
-      </button>
-
-      {open && (
-        <div id={panelId} className="flex flex-col gap-3 border-t p-2">
-          <Option label="Semua bab" count={null} active={value === null} onClick={() => choose(null)} />
-          {([4, 5] as Tingkatan[]).map((t) => (
-            <section key={t} aria-labelledby={`${panelId}-t${t}`} className="flex flex-col gap-1">
-              <h3 id={`${panelId}-t${t}`} className="px-2 text-xs font-semibold text-muted">
-                Tingkatan {t}
-              </h3>
-              <ul className="flex flex-col">
-                {CHAPTERS.filter((c) => c.tingkatan === t).map((c) => (
+    <div className="flex flex-col gap-2">
+      <Row
+        kod={null}
+        label="Semua bab"
+        count={QUESTIONS.length}
+        active={value === null}
+        onClick={() => onChange(null)}
+      />
+      {TINGKATAN.map((t) => {
+        const chapters = CHAPTERS.filter((c) => c.tingkatan === t)
+        const panelId = `${baseId}-t${t}`
+        const isOpen = open[t]
+        return (
+          <section key={t} className="rounded-lg border bg-surface">
+            <h3>
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                aria-controls={panelId}
+                onClick={() => setOpen((o) => ({ ...o, [t]: !o[t] }))}
+                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm font-semibold transition-colors duration-150 hover:bg-accent"
+              >
+                {`Tingkatan ${t} (${chapters.length})`}
+                <ChevronDown
+                  aria-hidden="true"
+                  className={cn('size-5 shrink-0 text-muted transition-transform duration-150', isOpen && 'rotate-180')}
+                />
+              </button>
+            </h3>
+            {isOpen && (
+              <ul id={panelId} className="flex flex-col gap-1 border-t p-2">
+                {chapters.map((c) => (
                   <li key={c.kod}>
-                    <Option
+                    <Row
                       kod={c.kod}
                       label={c.nama}
                       count={countQuestionsByChapter(c.kod)}
                       active={value === c.kod}
-                      onClick={() => choose(c.kod)}
+                      onClick={() => onChange(c.kod)}
                     />
                   </li>
                 ))}
               </ul>
-            </section>
-          ))}
-        </div>
-      )}
+            )}
+          </section>
+        )
+      })}
     </div>
   )
 }
 
-function Option({
+function Row({
   kod,
   label,
   count,
   active,
   onClick,
 }: {
-  kod?: string
+  kod: string | null
   label: string
-  count: number | null
+  count: number
   active: boolean
   onClick: () => void
 }) {
@@ -90,17 +91,15 @@ function Option({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'flex min-h-11 w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm transition-colors duration-150',
-        active ? 'bg-accent text-primary' : 'hover:bg-surface-2',
+        'flex min-h-11 w-full items-center gap-3 rounded-lg border px-3 py-2 text-left text-sm transition-colors duration-150',
+        active ? 'border-primary bg-accent text-primary' : 'border-border bg-surface hover:border-primary',
       )}
     >
-      {kod && <span className="w-12 shrink-0 text-xs font-semibold tabular-nums">{kod}</span>}
-      <span className="min-w-0 flex-1 leading-snug">{label}</span>
-      {count !== null && (
-        <span className={cn('shrink-0 text-xs tabular-nums', active ? 'text-primary' : 'text-muted')}>
-          {count} soalan
-        </span>
-      )}
+      {kod && <span className="w-12 shrink-0 text-xs font-semibold whitespace-nowrap tabular-nums">{kod}</span>}
+      <span className={cn('min-w-0 flex-1 leading-snug', !kod && 'font-semibold')}>{label}</span>
+      <span className={cn('shrink-0 text-xs tabular-nums', active ? 'text-primary' : 'text-muted')}>
+        {count} soalan
+      </span>
       <Check aria-hidden="true" className={cn('size-4 shrink-0', active ? 'opacity-100' : 'opacity-0')} />
     </button>
   )
