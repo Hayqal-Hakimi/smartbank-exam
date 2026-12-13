@@ -14,61 +14,65 @@ export function ChapterPicker({
   value: string | null
   onChange: (kod: string | null) => void
 }) {
-  const baseId = useId()
-  const [open, setOpen] = useState<Record<Tingkatan, boolean>>(() => {
-    const t = value ? getChapter(value)?.tingkatan : undefined
-    return { 4: t === 4, 5: t === 5 }
-  })
+  const panelId = useId()
+  const [open, setOpen] = useState(false)
+  const selected = value ? getChapter(value) : null
+
+  function choose(kod: string | null) {
+    onChange(kod)
+    setOpen(false)
+  }
 
   return (
-    <div className="flex flex-col gap-2">
-      <Row
-        kod={null}
-        label="Semua bab"
-        count={QUESTIONS.length}
-        active={value === null}
-        onClick={() => onChange(null)}
-      />
-      {TINGKATAN.map((t) => {
-        const chapters = CHAPTERS.filter((c) => c.tingkatan === t)
-        const panelId = `${baseId}-t${t}`
-        const isOpen = open[t]
-        return (
-          <section key={t} className="rounded-lg border bg-surface">
-            <h3>
-              <button
-                type="button"
-                aria-expanded={isOpen}
-                aria-controls={panelId}
-                onClick={() => setOpen((o) => ({ ...o, [t]: !o[t] }))}
-                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm font-semibold transition-colors duration-150 hover:bg-accent"
-              >
-                {`Tingkatan ${t} (${chapters.length})`}
-                <ChevronDown
-                  aria-hidden="true"
-                  className={cn('size-5 shrink-0 text-muted transition-transform duration-150', isOpen && 'rotate-180')}
+    <section className="rounded-lg border bg-surface">
+      <h2>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((o) => !o)}
+          className="flex min-h-14 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition-colors duration-150 hover:bg-accent"
+        >
+          <span className="flex min-w-0 flex-col">
+            <span className="text-xs text-muted">Bab</span>
+            <span className="truncate text-sm font-semibold">
+              {selected ? `${selected.kod} ${selected.nama}` : 'Semua bab'}
+            </span>
+          </span>
+          <ChevronDown
+            aria-hidden="true"
+            className={cn('size-5 shrink-0 text-muted transition-transform duration-150', open && 'rotate-180')}
+          />
+        </button>
+      </h2>
+
+      {open && (
+        <div id={panelId} className="flex flex-col gap-3 border-t p-2">
+          <Row
+            kod={null}
+            label="Semua bab"
+            count={QUESTIONS.length}
+            active={value === null}
+            onClick={() => choose(null)}
+          />
+          {TINGKATAN.map((t) => (
+            <div key={t} className="flex flex-col gap-1">
+              <p className="px-2 pt-1 text-xs font-semibold text-muted">{`Tingkatan ${t}`}</p>
+              {CHAPTERS.filter((c) => c.tingkatan === t).map((c) => (
+                <Row
+                  key={c.kod}
+                  kod={c.kod}
+                  label={c.nama}
+                  count={countQuestionsByChapter(c.kod)}
+                  active={value === c.kod}
+                  onClick={() => choose(c.kod)}
                 />
-              </button>
-            </h3>
-            {isOpen && (
-              <ul id={panelId} className="flex flex-col gap-1 border-t p-2">
-                {chapters.map((c) => (
-                  <li key={c.kod}>
-                    <Row
-                      kod={c.kod}
-                      label={c.nama}
-                      count={countQuestionsByChapter(c.kod)}
-                      active={value === c.kod}
-                      onClick={() => onChange(c.kod)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )
-      })}
-    </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -91,8 +95,8 @@ function Row({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'flex min-h-11 w-full items-center gap-3 rounded-lg border px-3 py-2 text-left text-sm transition-colors duration-150',
-        active ? 'border-primary bg-accent text-primary' : 'border-border bg-surface hover:border-primary',
+        'flex min-h-11 w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm transition-colors duration-150',
+        active ? 'bg-accent text-primary' : 'hover:bg-surface-2',
       )}
     >
       {kod && <span className="w-12 shrink-0 text-xs font-semibold whitespace-nowrap tabular-nums">{kod}</span>}
