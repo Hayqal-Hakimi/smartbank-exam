@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import { Check } from 'lucide-react'
-import { CURRENT_PLAN, USAGE } from '@/lib/mock-data'
-import { DemoNote, PageTitle, QuestionImagePlaceholder, SectionHeading } from '@/components/shared'
+import { CURRENT_PLAN, SAVED_SETS, USAGE } from '@/lib/mock-data'
+import { DemoNote, LockNote, QuestionImagePlaceholder, SectionHeading } from '@/components/shared'
+import { PlanButton } from '@/components/akaun/plan-button'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -21,7 +22,12 @@ const PLANS = [
 export default function AkaunPage() {
   return (
     <div className="flex flex-col gap-4">
-      <PageTitle title="Akaun" description="Pelan semasa: Percuma. Kiraan di bawah ialah contoh statik." />
+      <div className="flex flex-col gap-1">
+        <h1 className="text-xl font-semibold">Pelan: Percuma</h1>
+        <p className="text-sm text-muted tabular-nums">
+          {`Set hari ini ${USAGE.setHariIni.guna}/${USAGE.setHariIni.had} · PDF ${USAGE.pdf.guna}/${USAGE.pdf.had}`}
+        </p>
+      </div>
 
       <div className="flex flex-col gap-2">
         <Button variant="outline" disabled className="w-full">
@@ -67,10 +73,31 @@ export default function AkaunPage() {
                     </li>
                   ))}
                 </ul>
+                {!semasa && <PlanButton nama={p.nama} />}
               </li>
             )
           })}
         </ul>
+      </section>
+
+      <section aria-labelledby="set-saya" className="flex flex-col gap-3">
+        <SectionHeading aside={<LockNote>RM10</LockNote>}>
+          <span id="set-saya">Set saya</span>
+        </SectionHeading>
+        <ul className="flex flex-col gap-2">
+          {SAVED_SETS.map((s) => (
+            <li key={s.id} className="flex items-center gap-3 rounded-lg border bg-surface p-3">
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm font-semibold">{s.nama}</span>
+                <span className="text-xs text-muted tabular-nums">{`${s.tarikh} · ${s.markah} markah`}</span>
+              </div>
+              <Button variant="outline" size="sm" disabled>
+                Buka
+              </Button>
+            </li>
+          ))}
+        </ul>
+        <DemoNote />
       </section>
 
       <section aria-labelledby="langgan" className="flex flex-col gap-3 rounded-lg border bg-surface p-3">

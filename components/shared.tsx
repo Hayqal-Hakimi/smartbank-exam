@@ -47,7 +47,7 @@ export function ChapterChip({
   return (
     <span
       className={cn(
-        'inline-flex h-6 items-center rounded-md border px-2 text-xs font-semibold tabular-nums',
+        'inline-flex h-6 shrink-0 items-center rounded-md border px-2 text-xs font-semibold whitespace-nowrap tabular-nums',
         variant === 'primary' ? 'border-primary bg-accent text-primary' : 'border-border bg-surface text-muted',
         className,
       )}
@@ -59,7 +59,7 @@ export function ChapterChip({
 
 export function NeutralChip({ children }: { children: React.ReactNode }) {
   return (
-    <span className="inline-flex h-6 items-center rounded-md border border-border bg-surface px-2 text-xs text-muted">
+    <span className="inline-flex h-6 shrink-0 items-center rounded-md border border-border bg-surface px-2 text-xs whitespace-nowrap text-muted">
       {children}
     </span>
   )
