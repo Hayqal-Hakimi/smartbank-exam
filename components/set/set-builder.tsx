@@ -2,25 +2,14 @@
 
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { CHAPTERS, QUESTIONS, countQuestionsByChapter, type Question, type Tingkatan } from '@/lib/mock-data'
-import { ChapterChip, DemoNote, LockNote, PageTitle } from '@/components/shared'
+import { CHAPTERS, countQuestionsByChapter, type Tingkatan } from '@/lib/mock-data'
+import { SET_TYPES, type SetType } from '@/lib/sets'
+import { ChapterChip, PageTitle } from '@/components/shared'
 import { StepIndicator } from '@/components/set/step-indicator'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 const MAX_BAB = 6
-
-export type SetType = 'subjektif' | 'campur' | 'objektif'
-
-const SET_TYPES: { value: SetType; nama: string; butiran: string; ringkas: string }[] = [
-  { value: 'subjektif', nama: 'Subjektif', butiran: '100 markah', ringkas: '100 markah' },
-  { value: 'campur', nama: 'Campur', butiran: '100 markah, objektif maks. 20', ringkas: '100 markah' },
-  { value: 'objektif', nama: 'Objektif', butiran: '40 soalan', ringkas: '40 soalan' },
-]
-
-function buildPool(bab: string[], jenis: SetType): Question[] {
-  return QUESTIONS.filter((q) => bab.includes(q.babUtama) && (jenis === 'campur' || q.jenis === jenis))
-}
 
 export function SetBuilder() {
   const [babDipilih, setBabDipilih] = useState<string[]>([])
@@ -41,15 +30,13 @@ export function SetBuilder() {
     setBabDipilih([...babDipilih, kod])
   }
 
-  const step: 1 | 2 = babDipilih.length > 0 ? 2 : 1
-  const jenis = SET_TYPES.find((s) => s.value === jenisSet)
-  const pool = jenisSet ? buildPool(babDipilih, jenisSet) : []
-  const ready = jenis && pool.length > 0
+  const sedia = babDipilih.length > 0 && jenisSet !== null
+  const href = sedia ? `/set/hasil?bab=${babDipilih.join(',')}&jenis=${jenisSet}` : '/set'
 
   return (
     <div className="flex flex-col gap-4">
-      <PageTitle title="Set Soalan" description="Pilih bab, kemudian pilih jenis set." />
-      <StepIndicator current={step} />
+      <PageTitle title="Set Soalan" description="Pilih 1–6 bab, pilih jenis set, kemudian semak soalan." />
+      <StepIndicator current={jenisSet ? 2 : 1} />
 
       <section aria-labelledby="langkah-1" className="rounded-lg border bg-surface">
         <h2 id="langkah-1">
@@ -124,26 +111,26 @@ export function SetBuilder() {
 
       <section
         aria-labelledby="langkah-2"
-        className={cn('flex flex-col gap-3 rounded-lg border bg-surface p-3', step === 2 && 'border-primary')}
+        className={cn('flex flex-col gap-3 rounded-lg border bg-surface p-3', jenisSet && 'border-primary')}
       >
         <div className="flex items-center justify-between gap-2">
           <h2 id="langkah-2" className="text-sm font-semibold">
             Pilih jenis set
           </h2>
-          {step === 1 && <span className="text-xs text-muted">Pilih bab dahulu</span>}
+          {babDipilih.length === 0 && <span className="text-xs text-muted">Pilih bab dahulu</span>}
         </div>
 
         <div
           role="radiogroup"
           aria-label="Jenis set"
-          className={cn('flex flex-col gap-2', step === 1 && 'opacity-50')}
+          className={cn('flex flex-col gap-2', babDipilih.length === 0 && 'opacity-50')}
         >
           {SET_TYPES.map((s) => (
             <label
               key={s.value}
               className={cn(
                 'flex min-h-14 items-center gap-3 rounded-md border bg-surface px-3 py-2 transition-colors duration-150 has-checked:border-primary has-checked:bg-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary',
-                step === 1 ? 'cursor-not-allowed' : 'cursor-pointer hover:border-primary',
+                babDipilih.length === 0 ? 'cursor-not-allowed' : 'cursor-pointer hover:border-primary',
               )}
             >
               <input
@@ -151,7 +138,7 @@ export function SetBuilder() {
                 name="jenis-set"
                 value={s.value}
                 checked={jenisSet === s.value}
-                disabled={step === 1}
+                disabled={babDipilih.length === 0}
                 onChange={() => setJenisSet(s.value)}
                 className="size-5 shrink-0 accent-primary focus-visible:outline-none"
               />
@@ -163,27 +150,13 @@ export function SetBuilder() {
           ))}
         </div>
 
-        {step === 2 && jenis && pool.length === 0 && (
-          <p className="text-sm text-muted">Tiada soalan {jenis.nama.toLowerCase()} dalam bab dipilih. Pilih jenis lain.</p>
-        )}
-
-        {step === 2 && ready && (
-          <>
-            <p className="rounded-md bg-surface-2 px-3 py-3 text-sm font-semibold" aria-live="polite">
-              {`${babDipilih.length} bab · ${jenis.nama} · ${jenis.ringkas}`}
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              <Button disabled>Jana PDF</Button>
-              <Button variant="outline" disabled>
-                Simpan set
-              </Button>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <DemoNote />
-              <LockNote>RM10</LockNote>
-            </div>
-          </>
-        )}
+        <a
+          href={href}
+          aria-disabled={!sedia}
+          className={cn(buttonVariants(), !sedia && 'pointer-events-none opacity-50')}
+        >
+          Lihat soalan
+        </a>
       </section>
     </div>
   )

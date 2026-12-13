@@ -1,11 +1,5 @@
-import { QuickQuestions } from '@/components/quick/quick-questions'
-import { parseFilters } from '@/lib/mock-data'
+import { ChapterList } from '@/components/quick/chapter-list'
 
-export default async function Page({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>
-}) {
-  const { bab, jenis } = parseFilters(await searchParams)
-  return <QuickQuestions initialBab={bab} initialJenis={jenis} />
+export default function Page() {
+  return <ChapterList />
 }
