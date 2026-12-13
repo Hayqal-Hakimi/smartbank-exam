@@ -12,7 +12,7 @@ export function ChapterPicker({
   value: string | null
   onChange: (kod: string | null) => void
 }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
   const panelId = useId()
   const selected = value ? getChapter(value) : null
 
@@ -28,10 +28,10 @@ export function ChapterPicker({
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((o) => !o)}
-        className="flex min-h-14 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition-colors duration-150 hover:bg-accent"
+        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition-colors duration-150 hover:bg-accent"
       >
-        <span className="flex min-w-0 flex-col">
-          <span className="text-xs text-muted">Bab</span>
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span className="shrink-0 text-xs text-muted">Bab</span>
           <span className="truncate text-sm font-semibold">
             {selected ? `${selected.kod} ${selected.nama}` : 'Semua bab'}
           </span>
