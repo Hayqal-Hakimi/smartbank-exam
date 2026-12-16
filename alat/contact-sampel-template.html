@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sampel jenis imej — komen</title>
+<style>
+  :root { --bg:#fafaf8; --ink:#1c1c1a; --tipis:#6b6b66; --garis:#dcdcd6; --tanda:#b3261e; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { position:sticky; top:0; z-index:5; background:var(--bg);
+           border-bottom:1px solid var(--garis); padding:12px 20px;
+           display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  h1 { font-size:16px; margin:0; font-weight:600; }
+  .kira { color:var(--tipis); font-size:14px; }
+  button { font:inherit; padding:6px 12px; border:1px solid var(--garis);
+           background:#fff; border-radius:6px; cursor:pointer; }
+  button:hover { border-color:#999; }
+  main { padding:20px; display:grid; gap:18px;
+         grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); }
+  .kad { background:#fff; border:1px solid var(--garis); border-radius:8px; overflow:hidden;
+         display:flex; flex-direction:column; }
+  .kad img { display:block; width:100%; height:420px; object-fit:contain; background:#f0f0ec;
+             cursor:zoom-in; }
+  .kad .bar { padding:10px 12px; display:flex; flex-direction:column; gap:6px; }
+  .kad .tajuk { font-size:14px; font-weight:600; }
+  .kad .fail { font-size:12px; color:var(--tipis); word-break:break-word; font-family:ui-monospace,monospace; }
+  .kad textarea { font:inherit; font-size:13px; width:100%; min-height:64px; resize:vertical;
+                  border:1px solid var(--garis); border-radius:6px; padding:6px 8px; }
+  .kad textarea:focus { outline:2px solid #999; border-color:transparent; }
+  /* lightbox */
+  #lapis { position:fixed; inset:0; background:rgba(20,20,18,.92); display:none;
+           z-index:50; padding:16px; }
+  #lapis.buka { display:flex; flex-direction:column; gap:8px; }
+  #lapis .atas { display:flex; gap:12px; align-items:center; color:#eee; font-size:14px; }
+  #lapis .atas .nama { flex:1; }
+  #lapis .bingkai { flex:1; overflow:auto; display:flex; justify-content:center; align-items:flex-start; }
+  #lapis img { max-width:100%; height:auto; background:#fff; }
+  #lapis button { background:#2a2a28; color:#eee; border-color:#555; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sampel jenis imej (12 halaman)</h1>
+  <span class="kira" id="status">0 / 0 sudah komen</span>
+  <button id="muat">Muat turun komen (CSV)</button>
+  <span class="kira">Tulis komen setiap kad: patut buat apa untuk gambar ini. Klik gambar untuk besarkan.</span>
+</header>
+<main id="grid"></main>
+
+<div id="lapis">
+  <div class="atas">
+    <span class="nama" id="lnama"></span>
+    <button id="tutup">Tutup (Esc)</button>
+  </div>
+  <div class="bingkai"><img id="limej" alt=""></div>
+</div>
+
+<script>
+const DATA = __DATA__;
+const KUNCI = 'komen-sampel-v1';
+const simpan = JSON.parse(localStorage.getItem(KUNCI) || '{}');
+const grid = document.getElementById('grid');
+const status = document.getElementById('status');
+let sudah = 0;
+
+function kemas() {
+  sudah = DATA.filter(k => (simpan[k.fail] || '').trim()).length;
+  status.textContent = `${sudah} / ${DATA.length} sudah komen`;
+}
+
+DATA.forEach((k, i) => {
+  const kad = document.createElement('div');
+  kad.className = 'kad';
+  kad.innerHTML = `
+    <img src="${k.thumb}" alt="" loading="lazy" data-i="${i}">
+    <div class="bar">
+      <div class="tajuk">${k.tajuk}</div>
+      <div class="fail">${k.fail}</div>
+      <textarea placeholder="Komen / tindakan untuk gambar ini..."></textarea>
+    </div>`;
+  const ta = kad.querySelector('textarea');
+  ta.value = simpan[k.fail] || '';
+  ta.addEventListener('input', () => {
+    simpan[k.fail] = ta.value;
+    localStorage.setItem(KUNCI, JSON.stringify(simpan));
+    kemas();
+  });
+  kad.querySelector('img').addEventListener('click', () => buka(i));
+  grid.appendChild(kad);
+});
+kemas();
+
+const lapis = document.getElementById('lapis');
+function buka(i) {
+  const k = DATA[i];
+  document.getElementById('limej').src = '../bank/imej/' + k.fail.replace(/^imej\//, '');
+  document.getElementById('lnama').textContent = k.tajuk + ' — ' + k.fail;
+  lapis.classList.add('buka');
+}
+function tutup() { lapis.classList.remove('buka'); document.getElementById('limej').src = ''; }
+document.getElementById('tutup').onclick = tutup;
+lapis.addEventListener('click', e => { if (e.target === lapis) tutup(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') tutup(); });
+
+document.getElementById('muat').onclick = () => {
+  const esc = s => '"' + String(s).replace(/"/g, '""') + '"';
+  const baris = [['fail', 'komen']].map(r => r.map(esc).join(','));
+  DATA.forEach(k => baris.push([k.fail, simpan[k.fail] || ''].map(esc).join(',')));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([baris.join('\n')], {type:'text/csv'}));
+  a.download = 'sampel-hasil.csv';
+  a.click();
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+# Kamus bab Matematik KSSM (T4 = 10 bab, T5 = 8 bab).
+# Satu sumber kebenaran: agih.py baca fail ini, tidak hardcode.
+# Membesar dari pembetulan Hayqal (baris 27): tambah kata kunci di sini sahaja.
+# `kata` dicari dalam teks OCR (huruf kecil). `nama` untuk paparan.
+#
+# Peraturan kata kunci: ambil istilah yang KHAS untuk bab itu. Elak perkataan
+# umum (set, graf, min, mod, sudut, semua) — ia muncul dalam banyak bab dan
+# menjadikan skor bercanggah. Istilah dua perkataan lebih selamat daripada satu.
+
+T4-B1:
+  nama: Fungsi dan Persamaan Kuadratik dalam Satu Pemboleh Ubah
+  kata: [kuadratik, quadratic, punca-punca, lengkapkan kuasa dua,
+         menyempurnakan kuasa dua, parabola, paksi simetri, titik maksimum,
+         titik minimum, pembezalayan, discriminant, bentuk verteks,
+         bentuk am, f(x), fungsi kuadratik, persamaan kuadratik]
+
+T4-B2:
+  nama: Asas Nombor
+  kata: [asas nombor, number base, asas dua, asas 2, asas lima, asas 5,
+         asas lapan, asas 8, perduaan, binary, oktal, octal,
+         perenambelasan, hexadecimal, nilai tempat, nilai digit,
+         tukar kepada asas]
+
+T4-B3:
+  nama: Penaakulan Logik
+  kata: [penaakulan logik, logical reasoning, pernyataan majmuk,
+         pernyataan, akas, songsang, kontrapositif, hujah, deduktif,
+         induktif, premis, pengkuantiti, implikasi, jika p maka q,
+         nilai kebenaran, penafian]
+
+T4-B4:
+  nama: Operasi Set
+  kata: [set semesta, operasi set, persilangan, kesatuan, subset,
+         gambar rajah venn, venn, pelengkap, set kosong, unsur,
+         n(A), a ∩ b, a ∪ b, ξ]
+
+T4-B5:
+  nama: Rangkaian dalam Teori Graf
+  kata: [teori graf, rangkaian, network, bucu, verteks, pemberat,
+         weighted, laluan terpendek, pokok, darjah, tepi, edge,
+         matriks jarak, graf terarah, graf tak terarah, litar]
+
+T4-B6:
+  nama: Ketaksamaan Linear dalam Dua Pemboleh Ubah
+  kata: [ketaksamaan linear, linear inequality, rantau, region,
+         ketaksamaan, rantau sepunya, ketaksamaan serentak, y ≥, y ≤,
+         x ≥, x ≤]
+
+T4-B7:
+  nama: Graf Gerakan
+  kata: [graf gerakan, motion graph, graf jarak-masa, graf laju-masa,
+         laju, pecutan, nyahpecutan, laju purata, sesaran, halaju,
+         jarak dilalui]
+
+T4-B8:
+  nama: Sukatan Serakan Data Tak Terkumpul
+  kata: [serakan, dispersion, julat, sisihan piawai, standard deviation,
+         varians, variance, kuartil, median, histogram, ogif,
+         plot titik, plot batang dan daun, batang dan daun,
+         data tak terkumpul]
+
+T4-B9:
+  nama: Kebarangkalian Peristiwa Bergabung
+  kata: [kebarangkalian, probability, peristiwa bergabung,
+         saling eksklusif, tak bersandar, mutually exclusive,
+         peristiwa bersandar, ruang sampel, p(a), peristiwa]
+
+T4-B10:
+  nama: Matematik Pengguna - Pengurusan Kewangan
+  kata: [aliran tunai, cash flow, simpanan, pelaburan, faedah kompaun,
+         faedah mudah, invois, penyata bank, aset, liabiliti,
+         insolvensi, nilai bersih, pinjaman, kad kredit, saham,
+         unit amanah, kewangan, pendapatan, perbelanjaan]
+
+T5-B1:
+  nama: Ubahan
+  kata: [ubahan, variation, berubah secara langsung,
+         berubah secara songsang, ubahan langsung, ubahan songsang,
+         ubahan gabungan, pemalar, berkadar terus, berkadar songsang]
+
+T5-B2:
+  nama: Matriks
+  kata: [matriks, matrix, determinan, penentu, determinant,
+         matriks songsang, matriks identiti, pendaraban matriks,
+         peringkat matriks, unsur matriks, songsangan, identiti]
+
+T5-B3:
+  nama: Matematik Pengguna - Insurans
+  kata: [insurans, insurance, polisi, premium, deduktibel, deductible,
+         ko-insurans, coinsurance, takaful, nilai muka, indemniti,
+         insurans hayat, insurans motor, insurans perubatan]
+
+T5-B4:
+  nama: Matematik Pengguna - Percukaian
+  kata: [cukai, tax, pendapatan bercukai, pelepasan cukai, rebat, pcb,
+         cukai jalan, zakat, cukai pendapatan, kadar cukai,
+         potongan cukai bulanan, taksiran, cukai pintu, cukai tanah]
+
+T5-B5:
+  nama: Kekongruenan, Pembesaran dan Gabungan Transformasi
+  kata: [kekongruenan, kongruen, congruent, pembesaran, enlargement,
+         transformasi, putaran, pantulan, translasi, faktor skala,
+         gabungan transformasi, isometri, pusat pembesaran]
+
+T5-B6:
+  nama: Nisbah dan Graf Fungsi Trigonometri
+  kata: [trigonometri, trigonometric, sinus, kosinus, kosin, tangen,
+         nisbah trigonometri, graf fungsi trigonometri, hipotenus,
+         sisi bertentangan, sisi bersebelahan, sudut dongak,
+         sudut tunduk, sin, kos, tan, radian]
+
+T5-B7:
+  nama: Sukatan Serakan Data Terkumpul
+  kata: [data terkumpul, grouped data, julat antara kuartil, plot kotak,
+         box plot, sempadan atas, sempadan bawah, titik tengah,
+         kekerapan longgokan, jadual kekerapan, sisihan piawai]
+
+T5-B8:
+  nama: Pemodelan Matematik
+  kata: [pemodelan matematik, mathematical modelling, model matematik,
+         model regresi, regresi, garis lurus penyuaian terbaik,
+         penyuaian terbaik]

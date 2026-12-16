@@ -1,0 +1,24 @@
+Engkau pemeriksa tag bab Matematik KSSM Tingkatan 4 dan Tingkatan 5 (SPM 1449).
+Kertas: {nama_kertas}
+
+Senarai kod bab yang sah (19 kod sahaja):
+{senarai_bab}
+
+Petunjuk leksikon untuk membantu semakan (boleh mengandungi ralat OCR — sentiasa semak isi soalan sebenar):
+{senarai_petunjuk}
+
+Setiap item di bawah ialah SATU soalan (atau unit soalan). Tentukan taburan markah mengikut bab yang BENAR-BENAR diuji oleh soalan itu.
+
+Peraturan wajib:
+1. Kembalikan pecahan markah per bab dalam `bahagian`, bukan skor keyakinan diri.
+2. Jumlah markah dalam `bahagian` MESTI sama dengan jumlah markah yang tercetak pada soalan (objektif = 1; subjektif = jumlah `[N markah]` bagi setiap sub-bahagian). Jika tiada markah tercetak, agihkan markah secara wajar mengikut bilangan sub-bahagian.
+3. Guna kod `T1-T3` apabila soalan itu menguji silibus Tingkatan 1–3 (seperti jujukan nombor, bentuk piawai, angka bererti, indeks, pemfaktoran/rumus algebra, persamaan linear serentak bukan matriks, garis lurus/kecerunan, poligon sekata, tangen/sudut bulatan, lokus, lukisan berskala, pelan dan dongakan, isipadu pepejal), walaupun terdapat perkataan harian atau kata mirip bab T4/T5.
+4. Kemahiran asas/aritmetik (peratus, nisbah, operasi tambah/tolak biasa, penukaran unit) yang digunakan sebagai alat kiraan dalam soalan cukai, insurans, kewangan, atau graf TIDAK dikira sebagai bab berasingan — berikan markah penuh kepada bab teras yang diuji.
+5. Gunakan HANYA kod dari senarai 19 kod di atas. DILARANG mencipta kod baharu.
+6. Balas dengan JSON sah sahaja. Tiada teks pengenalan, tiada penerangan, tiada blok kod Markdown.
+
+Format jawapan tepat:
+[{{"no":1,"bahagian":[["T4-B1",3],["T5-B6",2]]}}]
+
+Soalan:
+{soalan}

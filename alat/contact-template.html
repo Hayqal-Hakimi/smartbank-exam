@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Semakan kebersihan kertas</title>
+<style>
+  :root { --bg:#fafaf8; --ink:#1c1c1a; --tipis:#6b6b66; --garis:#dcdcd6; --tanda:#b3261e; --pilih:#fff5f4; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { position:sticky; top:0; z-index:5; background:var(--bg);
+           border-bottom:1px solid var(--garis); padding:12px 20px;
+           display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  h1 { font-size:16px; margin:0; font-weight:600; }
+  .kira { color:var(--tipis); font-size:14px; }
+  .kira b { color:var(--tanda); }
+  button { font:inherit; padding:6px 12px; border:1px solid var(--garis);
+           background:#fff; border-radius:6px; cursor:pointer; }
+  button:hover { border-color:#999; }
+  main { padding:20px; display:grid; gap:18px;
+         grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); }
+  .kad { background:#fff; border:2px solid var(--garis); border-radius:8px; overflow:hidden; }
+  .kad img { display:block; width:100%; height:300px; object-fit:cover; object-position:top;
+             cursor:zoom-in; background:#eee; }
+  .kad .bar { padding:8px 10px; }
+  .kad .nama { font-size:13px; line-height:1.3; word-break:break-word; }
+  .kad .sumber { font-size:11px; color:var(--tipis); text-transform:uppercase; letter-spacing:.04em; }
+  .kad label { display:flex; gap:6px; align-items:center; font-size:13px;
+               margin-top:6px; cursor:pointer; color:var(--tanda); }
+  .kad.ditanda { border-color:var(--tanda); background:var(--pilih); }
+  /* lightbox */
+  #lapis { position:fixed; inset:0; background:rgba(20,20,18,.92); display:none;
+           z-index:50; padding:16px; }
+  #lapis.buka { display:flex; flex-direction:column; gap:8px; }
+  #lapis .atas { display:flex; gap:12px; align-items:center; color:#eee; font-size:14px; }
+  #lapis .atas .nama { flex:1; }
+  #lapis .bingkai { flex:1; overflow:auto; display:flex; justify-content:center; align-items:flex-start; }
+  #lapis img { max-width:100%; height:auto; background:#fff; }
+  #lapis button { background:#2a2a28; color:#eee; border-color:#555; }
+  .tutup { position:absolute; top:10px; right:14px; font-size:22px; line-height:1;
+           background:none; border:0; color:#eee; cursor:pointer; padding:6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Kebersihan kertas soalan</h1>
+  <span class="kira">Ditanda kotor: <b id="kira">0</b> / <span id="jumlah">0</span></span>
+  <button id="muat">Muat turun senarai kotor (CSV)</button>
+  <span class="kira">Klik gambar untuk besarkan · tick jika nampak watermark, tulisan tangan, kuning/kelabu teruk, atau kabur</span>
+</header>
+<main id="grid"></main>
+
+<div id="lapis">
+  <button class="tutup" title="Tutup (Esc)">×</button>
+  <div class="atas">
+    <span class="nama" id="lnama"></span>
+    <span id="lhal"></span>
+    <button id="lsebelum">‹</button>
+    <button id="lselepas">›</button>
+  </div>
+  <div class="bingkai"><img id="limej" alt=""></div>
+</div>
+
+<script>
+const DATA = __DATA__;
+const grid = document.getElementById('grid');
+const kira = document.getElementById('kira');
+document.getElementById('jumlah').textContent = DATA.length;
+const tanda = new Set();
+
+DATA.forEach((k, i) => {
+  const kad = document.createElement('div');
+  kad.className = 'kad';
+  kad.innerHTML = `
+    <img src="${k.kecil}" alt="" loading="lazy" data-i="${i}">
+    <div class="bar">
+      <div class="sumber">${k.sumber}</div>
+      <div class="nama">${k.nama}</div>
+      <label><input type="checkbox" data-nama="${k.nama}"> kotor</label>
+    </div>`;
+  const kotak = kad.querySelector('input');
+  kotak.addEventListener('change', () => {
+    if (kotak.checked) tanda.add(k.nama); else tanda.delete(k.nama);
+    kad.classList.toggle('ditanda', kotak.checked);
+    kira.textContent = tanda.size;
+  });
+  kad.querySelector('img').addEventListener('click', () => buka(i, 0));
+  grid.appendChild(kad);
+});
+
+let sedang = null, halaman = 0;
+const lapis = document.getElementById('lapis');
+const limej = document.getElementById('limej');
+function buka(i, h) {
+  sedang = DATA[i]; halaman = h;
+  lukis();
+  lapis.classList.add('buka');
+}
+function lukis() {
+  limej.src = sedang.imej[halaman];
+  document.getElementById('lnama').textContent = sedang.nama;
+  document.getElementById('lhal').textContent = `halaman ${halaman + 1} / ${sedang.imej.length}`;
+}
+document.getElementById('lsebelum').onclick = () => {
+  halaman = (halaman - 1 + sedang.imej.length) % sedang.imej.length; lukis();
+};
+document.getElementById('lselepas').onclick = () => {
+  halaman = (halaman + 1) % sedang.imej.length; lukis();
+};
+lapis.addEventListener('click', e => { if (e.target === lapis || e.target.className === 'tutup') tutup(); });
+function tutup() { lapis.classList.remove('buka'); limej.src = ''; }
+document.addEventListener('keydown', e => {
+  if (!lapis.classList.contains('buka')) return;
+  if (e.key === 'Escape') tutup();
+  if (e.key === 'ArrowRight') document.getElementById('lselepas').click();
+  if (e.key === 'ArrowLeft') document.getElementById('lsebelum').click();
+});
+
+document.getElementById('muat').onclick = () => {
+  const baris = ['kertas', ...DATA.filter(k => tanda.has(k.nama)).map(k => k.nama)];
+  const csv = baris.map(x => `"${x}"`).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+  a.download = 'contact-hasil.csv';
+  a.click();
+};
+</script>
+</body>
+</html>
