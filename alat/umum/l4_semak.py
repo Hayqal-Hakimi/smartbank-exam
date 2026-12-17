@@ -504,7 +504,9 @@ def main():
         lama = log_lama.get(r['unit_id'])
         h = (peta_log.get('manusia') or {}).get(r['unit_id'])
         kep = str((h or {}).get('keputusan') or '').strip()
-        auto_html_lama = (str((lama or {}).get('tindakan') or '') == 'lulus_html'
+        nota_lama = str((lama or {}).get('nota') or '')
+        auto_html_lama = ((str((lama or {}).get('tindakan') or '') == 'lulus_html'
+                           or nota_lama.startswith('auto_html_ke_imej'))
                           and kep != 'terima_html')
         manusia_sama = (not kep or f'manusia={kep}' in str((lama or {}).get('nota') or ''))
         if (not args.paksa and baris_siap(lama) and log_masa >= input_masa(r)
@@ -527,7 +529,11 @@ def main():
                     b.update(lulus_imej=0, lulus_html=0, tindakan='semak_manusia',
                              gagal='imej_panjang_tiada_atau_gagal')
                     punca = 'auto_html_tanpa_imej'
-                b['nota'] = (punca + (';' + str(b.get('nota') or '') if b.get('nota') else ''))[:300]
+                sisa = str(b.get('nota') or '')
+                if sisa.startswith('auto_html_ke_imej'):
+                    b['nota'] = sisa[:300]
+                else:
+                    b['nota'] = (punca + (';' + sisa if sisa else ''))[:300]
             b = laras_manusia(b, h)
         else:
             b = semak_unit(r, peta_log)
