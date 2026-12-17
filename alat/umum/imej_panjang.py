@@ -6,6 +6,7 @@
     python3 alat/umum/imej_panjang.py --semua
 
 Halaman unit diambil dari bank/unit.csv (lajur imej, dipisah ';'), ikut urutan.
+Halaman sama yang berulang bersebelahan didedup (A,A,A,B -> A,B; A,B,A kekal).
 Sumber halaman: hasil L2 kerja/umum/bersih/<rel> jika ada, else bank/imej/<rel>.
 Output: bank/imej-panjang/<sumber>/<stem>/<unit_sehat>.jpg
 Log: kerja/umum/imej-panjang.csv
@@ -41,7 +42,7 @@ CFG = {
     'kualiti': int(os.environ.get('IMEJP_KUALITI', '85')),
 }
 LAJUR = ['unit_id', 'fail', 'keluar', 'lebar', 'tinggi', 'halaman', 'sumber',
-         'ok', 'masa', 'nota']
+         'ok', 'masa', 'nota', 'halaman_input', 'halaman_dedua']
 
 
 def magick(*args):
@@ -64,13 +65,18 @@ def baca_log(laluan):
 
 
 def input_unit(row):
-    """(senarai laluan input, sumber, nota) bagi satu unit."""
+    """(senarai laluan input, sumber, nota, jumlah halaman asal) bagi satu unit."""
     imej = [x.strip() for x in (row.get('imej') or '').split(';') if x.strip()]
     if not imej:
-        return [], 'tiada', 'tiada_imej'
+        return [], 'tiada', 'tiada_imej', 0
+    imej = [x[5:] if x.startswith('imej/') else x for x in imej]
+    jumlah_asal = len(imej)
+    unik = []
+    for rel in imej:
+        if not unik or unik[-1] != rel:
+            unik.append(rel)
     masuk, sumber, hilang = [], set(), []
-    for x in imej:
-        rel = x[5:] if x.startswith('imej/') else x
+    for rel in unik:
         bersih = os.path.join(_laluan(CFG['bersih_dir']), rel)
         asal = os.path.join(_laluan(CFG['imej_dir']), rel)
         if os.path.exists(bersih):
@@ -82,17 +88,18 @@ def input_unit(row):
         else:
             hilang.append(rel)
     if hilang:
-        return [], 'hilang', 'imej_hilang:' + ','.join(hilang[:3])
-    return masuk, '+'.join(sorted(sumber)), ''
+        return [], 'hilang', 'imej_hilang:' + ','.join(hilang[:3]), jumlah_asal
+    return masuk, '+'.join(sorted(sumber)), '', jumlah_asal
 
 
 def proses_satu(row, paksa=False, log_sedia=None):
     unit_id = row['unit_id']
-    masuk, sumber, nota_hilang = input_unit(row)
+    masuk, sumber, nota_hilang, jumlah_asal = input_unit(row)
     if not masuk:
         return {'unit_id': unit_id, 'fail': unit_id, 'keluar': '', 'lebar': 0,
                 'tinggi': 0, 'halaman': 0, 'sumber': sumber, 'ok': 0,
-                'masa': 0.0, 'nota': nota_hilang}
+                'masa': 0.0, 'nota': nota_hilang,
+                'halaman_input': jumlah_asal, 'halaman_dedua': 0}
     kertas = row.get('kertas', '')
     bagian = kertas.split('/', 1)
     sumber_folder = bagian[0] if bagian else 'lain'
@@ -103,8 +110,11 @@ def proses_satu(row, paksa=False, log_sedia=None):
     if not paksa and log_sedia:
         lama = log_sedia.get(unit_id)
         if lama and lama.get('ok') == '1' and os.path.exists(keluar) and os.path.getsize(keluar) > 0:
+            dedua_sah = (len(masuk) == jumlah_asal or
+                         (lama.get('halaman_input') == str(jumlah_asal) and
+                          lama.get('halaman_dedua') == str(len(masuk))))
             mtime_masuk = max(os.path.getmtime(p) for p in masuk)
-            if os.path.getmtime(keluar) >= mtime_masuk:
+            if dedua_sah and os.path.getmtime(keluar) >= mtime_masuk:
                 return None
     os.makedirs(os.path.dirname(keluar), exist_ok=True)
     tmp = keluar + f'.tmp-{os.getpid()}.jpg'
@@ -126,7 +136,8 @@ def proses_satu(row, paksa=False, log_sedia=None):
                 'keluar': os.path.relpath(keluar, AKAR),
                 'lebar': int(w), 'tinggi': int(h), 'halaman': len(masuk),
                 'sumber': sumber, 'ok': 1, 'masa': round(time.time() - t0, 2),
-                'nota': ''}
+                'nota': '', 'halaman_input': jumlah_asal,
+                'halaman_dedua': len(masuk)}
     except Exception as e:
         try:
             if os.path.exists(tmp):
@@ -137,7 +148,8 @@ def proses_satu(row, paksa=False, log_sedia=None):
                 'keluar': os.path.relpath(keluar, AKAR), 'lebar': 0, 'tinggi': 0,
                 'halaman': len(masuk), 'sumber': sumber, 'ok': 0,
                 'masa': round(time.time() - t0, 2),
-                'nota': str(e)[-160:]}
+                'nota': str(e)[-160:], 'halaman_input': jumlah_asal,
+                'halaman_dedua': len(masuk)}
 
 
 def main():

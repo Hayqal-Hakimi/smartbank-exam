@@ -17,6 +17,9 @@ import shutil
 import subprocess
 
 import agih
+import sys as _sys
+_sys.path.insert(0, f'{agih.ALAT}/umum')
+import panel  # noqa: E402
 
 BANK = f'{os.path.dirname(agih.KERJA)}/bank'
 LEBAR = 1200
@@ -91,6 +94,26 @@ def potong_kertas(kertas, rows):
     simpan = {}
     for h, asal in fail.items():
         tujuan = f'{folder}/p{h:02d}.jpg'
+        k, _ = panel.kesan(asal)
+        if k > 1:
+            # Halaman mengandungi beberapa salinan sisi-demi-sisi: render
+            # semula pada resolusi lebih tinggi dan kupas satu panel sahaja.
+            prefix = f'{tmp}/hi-{h}'
+            cmd = ['pdftoppm', '-jpeg', '-jpegopt', f'quality={KUALITI}',
+                   '-scale-to', str(LEBAR * k), '-f', str(h), '-l', str(h),
+                   pdf, prefix]
+            r = subprocess.run(cmd, capture_output=True, text=True)
+            calon = [f'{tmp}/{f}' for f in os.listdir(tmp)
+                     if f.startswith(f'hi-{h}-') and f.lower().endswith('.jpg')]
+            if r.returncode == 0 and calon:
+                k2, _ = panel.kesan(calon[0])
+                if k2 > 1:
+                    panel.kupas(calon[0], tujuan, k=k2, lebar_maks=LEBAR,
+                                kualiti=KUALITI)
+                    agih.log(f'  {stem}: halaman {h} {k2}-panel dikupas')
+                    simpan[h] = os.path.relpath(tujuan, BANK)
+                    continue
+            agih.log(f'  {stem}: halaman {h} panel gagal dikupas, guna asal')
         if not os.path.exists(tujuan) or os.path.getsize(tujuan) != os.path.getsize(asal):
             shutil.copyfile(asal, tujuan)
         simpan[h] = os.path.relpath(tujuan, BANK)

@@ -31,12 +31,13 @@ CFG = {
     'keluar': os.environ.get('L2_KELUAR', 'kerja/umum/bersih'),
     'log': os.environ.get('L2_LOG', 'kerja/umum/l2.csv'),
     'kualiti': int(os.environ.get('L2_KUALITI', '85')),
-    'putih': float(os.environ.get('L2_PUTIH', '94')),
     'rad_skala': float(os.environ.get('L2_RAD_SKALA', '0.011')),
     'blur': int(os.environ.get('L2_BLUR', '10')),
     'deskew': os.environ.get('L2_DESKEW', '40%'),
     'deskew_min': float(os.environ.get('L2_DESKEW_MIN', '0.3')),
     'deskew_beza': float(os.environ.get('L2_DESKEW_BEZA', '1.0')),
+    'putar_osd_min': float(os.environ.get('L2_PUTAR_OSD_MIN', '8')),
+    'putar_ocr_beza': float(os.environ.get('L2_PUTAR_OCR_BEZA', '0.05')),
     'fuzz_trim': os.environ.get('L2_FUZZ_TRIM', '5%'),
     'pad_trim': int(os.environ.get('L2_PAD_TRIM', '16')),
     'min_trim': float(os.environ.get('L2_MIN_TRIM', '0.35')),
@@ -99,6 +100,32 @@ def tsv_boxes(laluan, psm=11):
         except ValueError:
             continue
     return out
+
+
+def osd_putar(laluan):
+    """(sudut pembetulan, keyakinan) daripada Tesseract OSD; 0 jika tidak sah."""
+    env = dict(os.environ, OMP_THREAD_LIMIT='1')
+    r = subprocess.run(['tesseract', laluan, 'stdout', '--psm', '0'],
+                       capture_output=True, text=True, env=env)
+    teks = (r.stdout or '') + '\n' + (r.stderr or '')
+    sudut = re.search(r'^Rotate:\s*(\d+)', teks, re.M)
+    yakin = re.search(r'^Orientation confidence:\s*([\d.]+)', teks, re.M)
+    if not (sudut and yakin):
+        return 0, 0.0
+    deg = int(sudut.group(1))
+    return (deg if deg in (90, 180, 270) else 0), float(yakin.group(1))
+
+
+def skor_ocr(laluan):
+    """Jumlah keyakinan dan bilangan kata (>=2 aksara) untuk gerbang putaran.
+
+    Token satu aksara dan simbol ialah bunyi OCR biasa pada teks menegak;
+    mengiranya membesarkan skor halaman belum diputar.
+    """
+    toks = [b for b in tsv_boxes(laluan, psm=6)
+            if b['teks'] and b['conf'] >= 0
+            and len(b['teks']) >= 2 and any(c.isalpha() for c in b['teks'])]
+    return sum(b['conf'] for b in toks), len(toks)
 
 
 def _pad_match(teks, senarai):
@@ -495,12 +522,35 @@ def kotak_watermark(laluan, w, h, jenis):
     kotak, nota = [], []
     boxes = tsv_boxes(laluan) if jenis & {'camscanner', 'promo'} else []
     if 'camscanner' in jenis:
+        # Frasa "Powered by [logo] CamScanner" terpecah kepada beberapa token
+        # satu baris; guguskan token jiran supaya keseluruhan watermark ditutup.
         for b in boxes:
-            if _pad_match(b['teks'].lower(), CFG['kata_wm']):
-                p = CFG['pad_wm']
-                kotak.append((b['x'] - p, b['y'] - p,
-                              b['x'] + b['w'] + p, b['y'] + b['h'] + p))
-                nota.append('camscanner')
+            if not _pad_match(b['teks'].lower(), CFG['kata_wm']):
+                continue
+            p = CFG['pad_wm']
+            cy = b['y'] + b['h'] / 2
+            kump = [b]
+            berubah = True
+            while berubah:
+                berubah = False
+                for c in boxes:
+                    if c in kump or not c['teks']:
+                        continue
+                    ccy = c['y'] + c['h'] / 2
+                    if abs(ccy - cy) > max(b['h'], c['h']):
+                        continue
+                    kiri = min(k['x'] for k in kump)
+                    kanan = max(k['x'] + k['w'] for k in kump)
+                    jurang = max(c['h'], b['h']) * 2
+                    if (c['x'] + c['w'] >= kiri - jurang
+                            and c['x'] <= kanan + jurang):
+                        kump.append(c)
+                        berubah = True
+            kotak.append((min(k['x'] for k in kump) - p,
+                          min(k['y'] for k in kump) - p,
+                          max(k['x'] + k['w'] for k in kump) + p,
+                          max(k['y'] + k['h'] for k in kump) + p))
+            nota.append('camscanner')
     # promo: guguskan kotak promo dalam jalur y yang sama
     promo = []
     if 'promo' in jenis:
@@ -550,6 +600,8 @@ def peta_tindakan(tindakan):
             langkah.add('trim')
         elif t == 'deskew':
             langkah.add('deskew')
+        elif t == 'putar':
+            langkah.add('putar')
         elif t == 'buang_merah':
             langkah.add('merah')
         elif t == 'buang_camscanner':
@@ -618,6 +670,29 @@ def bersih_satu(rel, langkah):
             else:
                 nota.append(f'deskew_dilangkau:{sa:.2f}->{sa_baru:.2f}')
 
+    if 'putar' in langkah:
+        deg, yakin = osd_putar(semasa)
+        if deg and yakin >= CFG['putar_osd_min']:
+            nxt = os.path.join(tmpdir, 'putar.jpg')
+            magick(semasa, '-rotate', str(deg), '-quality', '100', nxt)
+            skor_lama, kata_lama = skor_ocr(semasa)
+            skor_baru, kata_baru = skor_ocr(nxt)
+            cukup_skor = skor_baru > skor_lama * (1 + CFG['putar_ocr_beza'])
+            if cukup_skor and kata_baru >= kata_lama:
+                semasa = nxt
+                dilaksana.append(
+                    f'putar:{deg};osd:{yakin:.1f};ocr:{skor_lama:.1f}->{skor_baru:.1f}')
+                dim = magick(semasa, '-format', '%w %h', 'info:').split()
+                w, h = int(dim[0]), int(dim[1])
+            else:
+                nota.append(
+                    f'putar_dilangkau_ocr:{skor_lama:.1f}/{kata_lama}'
+                    f'->{skor_baru:.1f}/{kata_baru}')
+        elif deg:
+            nota.append(f'putar_dilangkau_osd:{deg};yakin:{yakin:.1f}')
+        else:
+            nota.append('putar_dilangkau:osd-tiada')
+
     if 'merah' in langkah:
         nxt = os.path.join(tmpdir, 'merah.jpg')
         t = CFG['merah_ambang']
@@ -652,9 +727,10 @@ def bersih_satu(rel, langkah):
         jejari = max(4, round(min(w, h) * CFG['rad_skala']))
         bg = (f'+clone -resize 25% -colorspace gray -morphology Close Disk:{jejari} '
               f'-resize {w}x{h}! -blur 0x{CFG["blur"]}')
+        # Bahagi latar sahaja; `level` lama turut memutihkan graf dan teks nipis.
         magick(semasa, '(', *bg.split(), ')', '-compose', 'Divide', '-composite',
-               '-level', f'0%,{CFG["putih"]}%', '-quality', str(CFG['kualiti']), keluar)
-        dilaksana.append(f'rata:{CFG["putih"]}')
+               '-quality', str(CFG['kualiti']), keluar)
+        dilaksana.append('rata')
         semasa = None
 
     if semasa is not None:
@@ -704,16 +780,22 @@ def main():
     ap.add_argument('--kertas', default='')
     ap.add_argument('--semua', action='store_true')
     ap.add_argument('--had', type=int, default=0)
-    ap.add_argument('--langkah', default='', help='paksa langkah: trim,deskew,merah,camscanner,promo,rata')
-    for k in ('kualiti', 'putih', 'keluar', 'log', 'l1_csv', 'imej_dir'):
+    ap.add_argument('--langkah', default='', help='paksa langkah: trim,deskew,putar,merah,camscanner,promo,rata')
+    for k in ('kualiti', 'putar_osd_min', 'putar_ocr_beza',
+              'keluar', 'log', 'l1_csv', 'imej_dir'):
         ap.add_argument('--' + k.replace('_', '-'), dest='cfg_' + k, default=None)
     args = ap.parse_args()
-    for k in ('kualiti', 'putih', 'keluar', 'log', 'l1_csv', 'imej_dir'):
+    for k in ('kualiti', 'putar_osd_min', 'putar_ocr_beza',
+              'keluar', 'log', 'l1_csv', 'imej_dir'):
         v = getattr(args, 'cfg_' + k)
         if v is not None:
-            CFG[k] = int(v) if k == 'kualiti' else (float(v) if k == 'putih' else v)
+            CFG[k] = int(v) if k == 'kualiti' else (
+                float(v) if k in ('putar_osd_min', 'putar_ocr_beza') else v)
+    if CFG['putar_osd_min'] < 0 or CFG['putar_ocr_beza'] < 0:
+        ap.error('--putar-osd-min dan --putar-ocr-beza mesti >= 0')
     print('L2 CFG:', {k: CFG[k] for k in ('imej_dir', 'l1_csv', 'keluar', 'log',
-                                          'kualiti', 'putih', 'fuzz_trim', 'merah_ambang')}, flush=True)
+                                          'kualiti', 'putar_osd_min', 'putar_ocr_beza',
+                                          'rad_skala', 'blur', 'fuzz_trim', 'merah_ambang')}, flush=True)
     fail = pilih(args)
     paksa = set(x.strip() for x in args.langkah.split(',') if x.strip())
     rows = []

@@ -43,6 +43,7 @@ CFG = {
     'l2check': os.environ.get('L4_L2CHECK', os.path.join(AKAR, 'kerja/umum/l2-check.csv')),
     'l3log': os.environ.get('L3_LOG', os.path.join(AKAR, 'kerja/umum/l3.csv')),
     'l4alog': os.environ.get('L4A_LOG', os.path.join(AKAR, 'kerja/umum/l4a.csv')),
+    'manusia_csv': os.environ.get('L4_MANUSIA_CSV', os.path.join(AKAR, 'kerja/umum/semak-manusia.csv')),
     'ocr_v5_csv': os.environ.get('L4_OCR_V5_CSV', os.path.join(AKAR, 'kerja/umum/ocr-v5.csv')),
     'ocr_v5_dir': os.environ.get('L3_OCR_V5_DIR', os.path.join(AKAR, 'kerja/ocr-v5')),
     'imej_panjang_csv': os.environ.get(
@@ -225,10 +226,12 @@ def putus_imej(row, peta_log):
             gagal.append('imej_panjang_kosong')
         try:
             hal_ip = int(str(ip.get('halaman', '')).strip())
+            jangka_asal = int(str(ip.get('halaman_input') or len(hals)).strip())
+            jangka_dedua = int(str(ip.get('halaman_dedua') or hal_ip).strip())
         except ValueError:
-            hal_ip = -1
-        if hal_ip != len(hals):
-            gagal.append(f'imej_panjang_halaman:{hal_ip}!={len(hals)}')
+            hal_ip = jangka_asal = jangka_dedua = -1
+        if jangka_asal != len(hals) or hal_ip != jangka_dedua:
+            gagal.append(f'imej_panjang_halaman:{jangka_asal}/{hal_ip}!={len(hals)}/{jangka_dedua}')
     l2 = peta_log.get('l2') or {}
     v5 = peta_log.get('v5') or set()
     for rel in hals:
@@ -388,7 +391,7 @@ def semak_unit(row, peta_log):
     if not lulus_imej and not lulus_html:
         gagal = ('imej[' + ';'.join(gagal_imej) + '] html[' +
                  ';'.join(gagal_html) + ']')[:400]
-    return {
+    b = {
         'unit_id': row['unit_id'], 'kertas': row['kertas'],
         'lulus_imej': 1 if lulus_imej else 0,
         'lulus_html': 1 if lulus_html else 0,
@@ -402,6 +405,28 @@ def semak_unit(row, peta_log):
         'nota': ';'.join(nota)[:300],
         'worker': CFG['worker'],
     }
+    return laras_manusia(b, (peta_log.get('manusia') or {}).get(row['unit_id']))
+
+
+def laras_manusia(b, h):
+    """Overlay keputusan manusia (semak-manusia.csv) mengikut unit_id."""
+    if not h:
+        return b
+    kep = str(h.get('keputusan') or '').strip()
+    if not kep:
+        return b
+    auto = b['tindakan']
+    if kep == 'terima_imej':
+        b.update(lulus_imej=1, lulus_html=0, tindakan='lulus_imej', gagal='')
+    elif kep == 'terima_html':
+        b.update(lulus_imej=0, lulus_html=1, tindakan='lulus_html', gagal='')
+    elif kep == 'tolak':
+        b.update(lulus_imej=0, lulus_html=0, tindakan='semak_manusia', gagal='manusia=tolak')
+    nota = f'manusia={kep};auto={auto}'
+    if b.get('nota'):
+        nota += ';' + str(b['nota'])
+    b['nota'] = nota[:300]
+    return b
 
 
 def pilih(rows, args):
@@ -427,7 +452,7 @@ def input_masa(row):
     src, stem = bagian[0], os.path.splitext(bagian[1])[0]
     folder = nama_folder(row['unit_id'])
     rep = [CFG['l2check'], CFG['l3log'], CFG['l4alog'], CFG['ocr_v5_csv'],
-           CFG['imej_panjang_csv'],
+           CFG['imej_panjang_csv'], CFG['manusia_csv'],
            os.path.join(CFG['teks_dir'], src, stem, folder, 'unit.json')]
     for rel in halaman_rel(row):
         rep.append(os.path.join(CFG['imej_dir'], rel))
@@ -446,16 +471,24 @@ def main():
     ap.add_argument('--had', type=int, default=0)
     ap.add_argument('--semua', action='store_true')
     ap.add_argument('--paksa', action='store_true', help='ulang walaupun siap (perlu --unit)')
+    ap.add_argument('--output', help='laluan output l4.csv (override L4_LOG/lalai)')
+    ap.add_argument('--dry-run', action='store_true', help='jangan tulis output')
     args = ap.parse_args()
     if args.paksa and not args.unit:
         raise SystemExit('--paksa hanya dibenarkan dengan --unit tersenarai')
+    if args.output:
+        CFG['log'] = args.output
+    CFG['dry_run'] = bool(args.dry_run)
     print('L4 CFG:', {k: CFG[k] for k in ('unit_csv', 'teks_dir', 'imej_dir', 'l2check',
-                                           'l3log', 'l4alog', 'imej_panjang_csv', 'log',
-                                           'skor_lulus', 'worker')}, flush=True)
+                                           'l3log', 'l4alog', 'manusia_csv',
+                                           'imej_panjang_csv', 'log',
+                                           'skor_lulus', 'worker', 'dry_run')}, flush=True)
     rows = baca_csv(CFG['unit_csv'])
     peta_log = {
         'l3': {r['unit_id']: r for r in baca_csv(CFG['l3log'])},
         'l4a': {r['unit_id']: r for r in baca_csv(CFG['l4alog'])},
+        'manusia': {r['unit_id']: r for r in baca_csv(CFG['manusia_csv'])
+                    if r.get('unit_id')},
         'l2': {r.get('fail', ''): r for r in baca_csv(CFG['l2check'])},
         'v5': {r['fail'] for r in baca_csv(CFG['ocr_v5_csv'])
                if str(r.get('lulus', '')).strip() == '1' and r.get('fail')},
@@ -469,19 +502,45 @@ def main():
             'terkecuali_sumber_tiada': 0, 'langkau': 0}
     for r in pilihan:
         lama = log_lama.get(r['unit_id'])
-        if (not args.paksa and baris_siap(lama) and log_masa >= input_masa(r)):
+        h = (peta_log.get('manusia') or {}).get(r['unit_id'])
+        kep = str((h or {}).get('keputusan') or '').strip()
+        auto_html_lama = (str((lama or {}).get('tindakan') or '') == 'lulus_html'
+                          and kep != 'terima_html')
+        manusia_sama = (not kep or f'manusia={kep}' in str((lama or {}).get('nota') or ''))
+        if (not args.paksa and baris_siap(lama) and log_masa >= input_masa(r)
+                and not auto_html_lama and manusia_sama):
             kira['langkau'] += 1
             print('[LANGKAU]', r['unit_id'], lama.get('tindakan'), flush=True)
             continue
-        b = semak_unit(r, peta_log)
-        metrik.tambah_log(CFG['log'], [b], LAJUR, kunci='unit_id')
+        if lama and (kep or auto_html_lama):
+            # Penyelarasan lama ialah overlay, bukan penilaian semula L2/L3/L4a.
+            b = {k: lama.get(k, '') for k in LAJUR}
+            if auto_html_lama:
+                ip = (peta_log.get('panjang') or {}).get(r['unit_id']) or {}
+                rel = ip.get('keluar', '')
+                fp = rel if os.path.isabs(rel) else os.path.join(AKAR, rel)
+                if (str(ip.get('ok', '')) == '1' and rel and os.path.isfile(fp)
+                        and os.path.getsize(fp) > 0):
+                    b.update(lulus_imej=1, lulus_html=0, tindakan='lulus_imej', gagal='')
+                    punca = 'auto_html_ke_imej'
+                else:
+                    b.update(lulus_imej=0, lulus_html=0, tindakan='semak_manusia',
+                             gagal='imej_panjang_tiada_atau_gagal')
+                    punca = 'auto_html_tanpa_imej'
+                b['nota'] = (punca + (';' + str(b.get('nota') or '') if b.get('nota') else ''))[:300]
+            b = laras_manusia(b, h)
+        else:
+            b = semak_unit(r, peta_log)
+        if not CFG['dry_run']:
+            metrik.tambah_log(CFG['log'], [b], LAJUR, kunci='unit_id')
         log_lama[r['unit_id']] = b
         kira[b['tindakan']] = kira.get(b['tindakan'], 0) + 1
         print('[' + b['tindakan'].upper() + ']', b['unit_id'],
               '| lulus_imej=' + str(b['lulus_imej']),
               'lulus_html=' + str(b['lulus_html']),
               '| gagal:', b['gagal'] or '-', flush=True)
-    print('ringkasan:', kira, '| siap:', CFG['log'], len(pilihan), 'baris', flush=True)
+    print('ringkasan:', kira, '| siap:', CFG['log'], len(pilihan), 'baris',
+          '| dry_run:', CFG['dry_run'], flush=True)
 
 
 if __name__ == '__main__':

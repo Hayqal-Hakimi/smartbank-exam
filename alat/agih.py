@@ -23,7 +23,8 @@ import tempfile
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
-AKAR = '/home/hayqal/Documents/projects/smartbank-study'
+AKAR = os.environ.get(
+    'SMARTBANK_ROOT', os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CORPUS = f'{AKAR}/corpus'
 KERJA = f'{AKAR}/kerja'
 ALAT = f'{AKAR}/alat'
@@ -56,6 +57,18 @@ MARKAH_RE = re.compile(r'\[?[ \t]*(\d{1,2})[ \t]*markah', re.I)
 SKALA_MARKAH_RE = re.compile(r'kepada\s+(\d{1,2})\s*markah', re.I)
 OBJEKTIF_RE = re.compile(r'^[ \t]*[A-D][ \t]*[.)][ \t]', re.M)
 KOD_HALAMAN_RE = re.compile(r'^[A-Z]{2,}[ \t]*[/|]')
+RUMUS_HALAMAN_RE = re.compile(
+    r'\b(?:rumus\s+matematik|mathematical\s+formulae?)\b', re.I)
+# Tajuk bahagian yang menyambung senarai rumus di halaman berikutnya (2-4).
+RUMUS_BAHAGIAN_RE = re.compile(
+    r'\b(?:nombor\s+dan\s+operasi|numbers?\s+and\s+operations?'
+    r'|perkaitan\s+dan\s+aljebra|relationship\s+and\s+algebra'
+    r'|sukatan\s+dan\s+geometri|measurement\s+and\s+geometry'
+    r'|statistik\s+dan\s+kebarangkalian|statistics\s+and\s+probability'
+    r'|bentuk\s+dan\s+ruang|shapes?\s+and\s+space)\b', re.I)
+# Muka depan (arahan bernombor 1..5) bukan halaman soalan.
+COVER_RE = re.compile(r'jangan\s+buka|do\s+not\s+open', re.I)
+RESYNC_MIN_SOALAN = 2
 
 
 MULA_RE = re.compile(r'(jawab\s+semua\s+soalan|answer\s+all\s+questions)', re.I)
@@ -64,6 +77,24 @@ MULA_RE = re.compile(r'(jawab\s+semua\s+soalan|answer\s+all\s+questions)', re.I)
 # hanya terima nombor di awal baris, jadi kertas begini runtuh jadi 1-2 unit.
 # Corak longgar ini hanya dipakai bila corak ketat gagal (lihat cari_permulaan).
 SOALAN_LEMBUT_RE = re.compile(r'^[^\d\n]{0,25}?(\d{1,2})[ \t]+(?=[A-Z(])', re.I | re.M)
+
+
+def halaman_soalan(hal):
+    """Buang muka depan, halaman rumus dan sambungannya; kekalkan nombor halaman asal."""
+    hasil, dalam_rumus = [], False
+    for i, (no, teks) in enumerate(hal):
+        if COVER_RE.search(teks[:1200]):
+            continue
+        tajuk = bool(RUMUS_HALAMAN_RE.search(teks[:1000]))
+        bahagian = bool(RUMUS_BAHAGIAN_RE.search(teks[:1200]))
+        if tajuk or (i < 5 and bahagian):
+            dalam_rumus = True
+            continue
+        if dalam_rumus and bahagian:
+            continue
+        dalam_rumus = False
+        hasil.append((no, teks))
+    return hasil
 
 
 def cari_permulaan(hal):
@@ -78,8 +109,12 @@ def cari_permulaan(hal):
     1 unit kerana sauh terakhir jatuh di halaman ruang jawapan). Jadi setiap
     sauh calon diuji, dan yang memberi jujukan soalan paling luas dipilih.
     """
+    # Buang halaman rujukan formula sebelum mencari sauh/nombor. Nombor halaman
+    # asal dikekalkan supaya julat imej soalan selepasnya tidak berubah.
+    hal = halaman_soalan(hal)
+    if not hal:
+        return []
     penuh, halaman_pos = gabung(hal)
-    # 0 = tiada sauh: sebahagian kertas K1 tidak menulis "Jawab semua soalan"
     # di hadapan soalan pertama, jadi jujukan dari awal mesti diuji juga.
     sauh = sorted({0} | {a.end() for a in MULA_RE.finditer(penuh)})
     terbaik = []
@@ -131,11 +166,36 @@ def _calon_soalan(penuh, halaman_pos, mula, corak=SOALAN_RE):
         calon.append((pos, halaman_pos[pos], n))
     # buang ulangan berturut, paksa menaik (+1 / +2, toleransi satu nombor tercicir)
     bersih = []
-    for item in calon:
+
+    def resync(idx):
+        """Benarkan sambung semula pada halaman baharu selepas jurang OCR.
+
+        Sekurang-kurangnya dua nombor menaik diperlukan supaya satu nombor rawak
+        tidak menjadi sauh baharu. Jujukan masih mesti selepas soalan terakhir.
+        """
+        if not bersih:
+            return False
+        pos, no_hal, nombor = calon[idx]
+        if no_hal <= bersih[-1][1] or nombor <= bersih[-1][2] + 2:
+            return False
+        kira = 1
+        for _, _, seterus in calon[idx + 1:]:
+            if seterus <= nombor:
+                continue
+            if seterus not in (nombor + 1, nombor + 2):
+                break
+            kira += 1
+            if kira >= RESYNC_MIN_SOALAN:
+                return True
+            nombor = seterus
+        return False
+
+    for i, item in enumerate(calon):
         if bersih and item[2] <= bersih[-1][2]:
             continue
         if bersih and item[2] not in (bersih[-1][2] + 1, bersih[-1][2] + 2):
-            continue
+            if not resync(i):
+                continue
         if not bersih and item[2] > 3:
             continue
         bersih.append(item)
@@ -290,6 +350,7 @@ def step_sempadan(args):
         if not hal:
             ringkas['tanpa_ocr'] += 1
             continue
+        hal = halaman_soalan(hal)
         adalah_skema = sub == 'skema'
         teks_penuh = '\n'.join(t for _, t in hal)
         jenis = jenis_kertas(nama, teks_penuh)
@@ -338,12 +399,19 @@ def step_sempadan(args):
                           markah, '', status])
             ringkas['unit'] += 1
             ringkas['auto' if status == 'auto' else 'semakan'] += 1
-    os.makedirs(KERJA, exist_ok=True)
-    with open(f'{KERJA}/boundary.csv', 'w', newline='', encoding='utf-8') as f:
+    keluar = args.sempadan_keluar
+    if not os.path.isabs(keluar):
+        keluar = os.path.join(AKAR, keluar)
+    ringkasan_keluar = args.ringkasan_keluar
+    if not os.path.isabs(ringkasan_keluar):
+        ringkasan_keluar = os.path.join(AKAR, ringkasan_keluar)
+    os.makedirs(os.path.dirname(keluar), exist_ok=True)
+    with open(keluar, 'w', newline='', encoding='utf-8') as f:
         w = csv.writer(f)
         w.writerow(CSV_LAJUR)
         w.writerows(baris)
-    with open(f'{KERJA}/ringkasan_sempadan.json', 'w', encoding='utf-8') as f:
+    os.makedirs(os.path.dirname(ringkasan_keluar), exist_ok=True)
+    with open(ringkasan_keluar, 'w', encoding='utf-8') as f:
         json.dump(ringkas, f, indent=2, ensure_ascii=False)
     log(f'sempadan: {ringkas["unit"]} unit dari {ringkas["kertas"]} kertas '
         f'(auto {ringkas["auto"]}, semakan {ringkas["semakan"]}, tanpa-OCR {ringkas["tanpa_ocr"]})')
@@ -556,7 +624,15 @@ def main():
     ap.add_argument('--kertas', default='', help='tapis nama fail (untuk ujian satu set)')
     ap.add_argument('--masa-minit', type=int, default=0)
     ap.add_argument('--nice', type=int, default=10)
+    ap.add_argument('--sempadan-keluar', default=os.environ.get(
+        'AGIH_SEMPADAN_KELUAR', 'kerja/boundary.csv'),
+        help='CSV sempadan; gunakan laluan lain untuk dry-run')
+    ap.add_argument('--ringkasan-keluar', default=os.environ.get(
+        'AGIH_RINGKASAN_KELUAR', 'kerja/ringkasan_sempadan.json'),
+        help='JSON ringkasan; gunakan laluan lain untuk dry-run')
     args = ap.parse_args()
+    if args.langkah in ('semua', 'sempadan'):
+        log('CFG sempadan:', args.sempadan_keluar, args.ringkasan_keluar)
     if args.nice:
         try:
             os.nice(args.nice)

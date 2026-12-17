@@ -142,6 +142,12 @@ def semak(rel, langkah, l1):
             b_ok = False
             nota.append(f'math_{to["math"]}->{tb["math"]}')
 
+    if (not a_ok and b_ok and set(nota) == {'kontras_jatuh'}
+            and to['kata'] >= 3 and mb['latar_sd'] < mo['latar_sd']):
+        # Ratakan latar menurunkan std-dev global; B lulus + latar lebih sekata = kesan pembersihan
+        a_ok = True
+        nota.remove('kontras_jatuh')
+
     lulus = a_ok and b_ok
     if lulus:
         cadangan = 'L3'

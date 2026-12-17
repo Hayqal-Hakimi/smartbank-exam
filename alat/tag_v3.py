@@ -171,7 +171,7 @@ def bina_indeks_teks(rows):
     for kertas, krows in by_k.items():
         src, nama = kertas.split('/', 1)
         stem = os.path.splitext(nama)[0]
-        hal = agih.teks_kertas(src, 'soalan', stem)
+        hal = agih.halaman_soalan(agih.teks_kertas(src, 'soalan', stem))
         blok_kertas = {}
         if hal:
             penuh, _ = agih.gabung(hal)
