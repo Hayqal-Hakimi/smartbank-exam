@@ -79,6 +79,32 @@ MULA_RE = re.compile(r'(jawab\s+semua\s+soalan|answer\s+all\s+questions)', re.I)
 SOALAN_LEMBUT_RE = re.compile(r'^[^\d\n]{0,25}?(\d{1,2})[ \t]+(?=[A-Z(])', re.I | re.M)
 
 
+KOD_KERTAS_RE = re.compile(r'\b1449[A-Za-z0-9/|()]{0,3}')
+TEPI_MAKS_BARIS = 4
+TEPI_MAKS_PANJANG = 80
+
+
+def _buang_kepala_kaki(teks, no_hal=None):
+    """Kosongkan baris pengepala/kaki halaman (kod kertas 1449/1 dsb.).
+
+    Nombor halaman berjalan di pengepala ("6 1449/1" atau "6" sendirian)
+    boleh disalah anggap sebagai nombor soalan oleh SOALAN_RE. Hanya baris
+    pendek di 4 baris atas atau 2 baris bawah setiap halaman disentuh.
+    """
+    baris = teks.split('\n')
+    isi = [i for i, b in enumerate(baris) if b.strip()]
+    buang = set()
+    for i in set(isi[:TEPI_MAKS_BARIS]) | set(isi[-2:]):
+        b = baris[i].strip()
+        if len(b) <= TEPI_MAKS_PANJANG and KOD_KERTAS_RE.search(b):
+            buang.add(i)
+    if no_hal is not None:
+        for i in isi[:TEPI_MAKS_BARIS]:
+            if baris[i].strip() == str(no_hal):
+                buang.add(i)
+    return '\n'.join(b for i, b in enumerate(baris) if i not in buang)
+
+
 def halaman_soalan(hal):
     """Buang muka depan, halaman rumus dan sambungannya; kekalkan nombor halaman asal."""
     hasil, dalam_rumus = [], False
@@ -93,7 +119,7 @@ def halaman_soalan(hal):
         if dalam_rumus and bahagian:
             continue
         dalam_rumus = False
-        hasil.append((no, teks))
+        hasil.append((no, _buang_kepala_kaki(teks, no)))
     return hasil
 
 
@@ -152,6 +178,9 @@ def _calon_soalan(penuh, halaman_pos, mula, corak=SOALAN_RE):
         # nombor di tengah ayat ("9 ialah faktor bagi...") bukan permulaan soalan
         if re.match(r'[ \t]+[a-z]{2,}', baki):
             continue
+        # deretan nombor ("9 17 28 33 44") ialah data rajah, bukan nombor soalan
+        if re.fullmatch(r'\s*\d+(?:\s+\d+){2,}\s*', baki):
+            continue
         if len(baki.strip()) < 8:
             # nombor bersendirian di jidar: lompat kod kertas / nombor halaman
             nxt = ''
@@ -160,7 +189,8 @@ def _calon_soalan(penuh, halaman_pos, mula, corak=SOALAN_RE):
                 if b and not KOD_HALAMAN_RE.match(b) and not b.isdigit():
                     nxt = b
                     break
-            if len(nxt) < 25:
+            if len(nxt) < 25 or re.match(r'^\d{1,2}(?:[.)]|\s+[A-Z(])', nxt):
+                # nombor diikuti baris soalan bernombor: nombor ini bukan soalan
                 continue
         pos = m.start() if corak is SOALAN_RE else m.start(1)
         calon.append((pos, halaman_pos[pos], n))

@@ -423,8 +423,9 @@ def laras_manusia(b, h):
     elif kep == 'tolak':
         b.update(lulus_imej=0, lulus_html=0, tindakan='semak_manusia', gagal='manusia=tolak')
     nota = f'manusia={kep};auto={auto}'
-    if b.get('nota'):
-        nota += ';' + str(b['nota'])
+    sisa = re.sub(r'^(?:manusia=[^;]*;auto=[^;]*;?)+', '', str(b.get('nota') or ''))
+    if sisa:
+        nota += ';' + sisa
     b['nota'] = nota[:300]
     return b
 
