@@ -30,6 +30,7 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from concurrent.futures import ProcessPoolExecutor
+from urllib.parse import quote
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -826,7 +827,7 @@ def tulis_pratonton(rows, cfg):
     for r in semak:
         img = ''
         if r['keluar']:
-            rel = os.path.relpath(laluan(r['keluar']), asal)
+            rel = quote(os.path.relpath(laluan(r['keluar']), asal))
             img = f'<img loading="lazy" src="{rel}" alt="{r["unit_id"]}">'
         sub = os.path.basename(r['kertas'])
         baris.append(
