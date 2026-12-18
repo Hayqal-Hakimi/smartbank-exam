@@ -136,7 +136,7 @@ def teks_unit(rows, row):
         n = int(r['unit_id'].rsplit('#', 1)[-1])
         for h in halaman_senarai(r['imej']):
             peta.setdefault(h, set()).add(n)
-    peta_teks, muka_sah, tamat = {}, [], False
+    peta_teks, muka_sah = {}, []
     for h in muka:
         rel = f'{src}/{stem}/p{h:02d}.jpg'
         p = os.path.join(CFG['ocr_dir'], src, 'soalan', stem, f'p-{h:04d}.txt')
@@ -145,24 +145,19 @@ def teks_unit(rows, row):
             if os.path.exists(p5):
                 p = p5
         if not os.path.exists(p):
-            if not tamat:
-                muka_sah.append(h)
-                peta_teks[h] = ''
+            muka_sah.append(h)
+            peta_teks[h] = ''
             continue
         teks = open(p, encoding='utf-8', errors='ignore').read()
         blok = soalan_blok(teks, peta.get(h, {no}))
         if blok and no not in blok:
             # halaman ini milik soalan lain (unit hanya berkongsi sempadan)
             continue
-        if tamat and no not in blok:
-            # soalan sudah berakhir (Jawapan/Answer); halaman tanpa tajuk
-            # soalan sendiri = soalan lain yang hilang dari unit.csv
-            continue
+        # halaman dalam sempadan unit dikekalkan (termasuk sambungan
+        # Jawapan/Answer); memotong di sini membuang ruang jawapan dari HTML
         teks_h = blok.get(no, teks)
         muka_sah.append(h)
         peta_teks[h] = teks_h
-        if no in blok and re.search(r'Jawapan\s*/\s*Answer', teks_h, re.I):
-            tamat = True
     muka_sah = muka_sah or muka
     halaman_teks = [(h, peta_teks.get(h, '')) for h in muka_sah]
     return halaman_teks, src, stem, muka, muka_sah
@@ -418,6 +413,15 @@ def bina_unit(row, rows):
             item['fail'] = None
             item['nota'] = 'bbox_tidak_sah'
         senarai_rajah.append(item)
+
+    # placeholder bagi item tanpa fail (jadual HTML / bbox tidak sah) dibuang
+    for item in senarai_rajah:
+        if item.get('fail'):
+            continue
+        pat = re.compile(r'<figure\b[^>]*data-rajah=["\']' + re.escape(item['id']) +
+                         r'["\'][^>]*>\s*</figure>', re.I)
+        for hp in kandungan:
+            kandungan[hp] = pat.sub('', kandungan[hp])
 
     # pastikan placeholder wujud untuk setiap rajah berfail (dalam section halaman itu)
     for item in senarai_rajah:

@@ -158,7 +158,12 @@ def sediakan_html(row, tulis):
     for r in meta.get('rajah', []):
         rid = str(r.get('id', ''))
         fail = _rel(r.get('fail'))
-        if not rid or not fail:
+        if not rid:
+            continue
+        if not fail:
+            # item tanpa fail (jadual HTML / bbox tidak sah): buang placeholder kosong
+            isi = re.sub(r'<figure\b[^>]*\bdata-rajah=["\']' + re.escape(rid) +
+                         r'["\'][^>]*>\s*</figure>', '', isi, flags=re.I)
             continue
         if not os.path.isfile(_laluan(fail)):
             return 'html', '', 'html_rajah_hilang'
