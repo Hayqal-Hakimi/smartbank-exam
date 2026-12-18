@@ -39,6 +39,10 @@ MARKAH_MAKS = 20               # > ini = jumlah markah seluruh halaman, bukan sa
 # Markah tertinggi satu soalan SPM (Bahagian C). Lebih daripada ini = sempadan
 # telan soalan lain, jadi markah tidak boleh dipercayai.
 MARKAH_MAKS_SOALAN = int(os.environ.get('AGIH_MARKAH_MAKS_SOALAN', '15'))
+# Bilangan soalan tertinggi kertas subjektif SPM (K2): 17 (kertas lama 1803: 10).
+NOMBOR_MAKS = int(os.environ.get('AGIH_NOMBOR_MAKS', '17'))
+# Kertas objektif (K1) ada sampai 40 soalan; cap 17 hanya untuk subjektif.
+NOMBOR_MAKS_OBJEKTIF = int(os.environ.get('AGIH_NOMBOR_MAKS_OBJEKTIF', '60'))
 
 
 def muat_kamus(path=KAMUS):
@@ -51,7 +55,9 @@ def muat_kamus(path=KAMUS):
 
 BAB = muat_kamus()
 
-SOALAN_RE = re.compile(r'^[ \t]*(?:soalan\s*)?(\d{1,2})(?=[\s.)\]]|$)', re.I | re.M)
+SOALAN_RE = re.compile(
+    r'^[ \t]*(?:(?:soalan|untuk|for|use|utk|km|examiner[\'’]?s?|kegunaan|pemeriksa)\b'
+    r'[ \t|:.,-]*|[§*•·|\'\"`]{0,3}[ \t]*)?(\d{1,2})(?=[\s.)\]]|$)', re.I | re.M)
 MARKAH_RE = re.compile(r'\[?[ \t]*(\d{1,2})[ \t]*markah', re.I)
 # "2 cm kepada 5 markah pada paksi mengufuk" = skala graf, bukan markah soalan.
 SKALA_MARKAH_RE = re.compile(r'kepada\s+(\d{1,2})\s*markah', re.I)
@@ -79,7 +85,9 @@ MULA_RE = re.compile(r'(jawab\s+semua\s+soalan|answer\s+all\s+questions)', re.I)
 SOALAN_LEMBUT_RE = re.compile(r'^[^\d\n]{0,25}?(\d{1,2})[ \t]+(?=[A-Z(])', re.I | re.M)
 
 
-KOD_KERTAS_RE = re.compile(r'\b1449[A-Za-z0-9/|()]{0,3}')
+KOD_KERTAS_RE = re.compile(
+    r'(?:\b\d{4}\s*/?\s*\d{1,2}\b|\b[A-Z]{2,5}\s*/\s*\d{1,2}\b'
+    r'|\bSULIT\b|\bCamScanner\b)')
 TEPI_MAKS_BARIS = 4
 TEPI_MAKS_PANJANG = 80
 
@@ -94,7 +102,7 @@ def _buang_kepala_kaki(teks, no_hal=None):
     baris = teks.split('\n')
     isi = [i for i, b in enumerate(baris) if b.strip()]
     buang = set()
-    for i in set(isi[:TEPI_MAKS_BARIS]) | set(isi[-2:]):
+    for i in set(isi[:5]) | set(isi[-3:]):
         b = baris[i].strip()
         if len(b) <= TEPI_MAKS_PANJANG and KOD_KERTAS_RE.search(b):
             buang.add(i)
@@ -123,7 +131,7 @@ def halaman_soalan(hal):
     return hasil
 
 
-def cari_permulaan(hal):
+def cari_permulaan(hal, jenis=None):
     """[(pos_aksara, halaman, nombor)] permulaan soalan, menaik dan munasabah.
 
     Nombor bersendirian (jidar kiri) diterima hanya jika baris berikutnya teks
@@ -137,6 +145,7 @@ def cari_permulaan(hal):
     """
     # Buang halaman rujukan formula sebelum mencari sauh/nombor. Nombor halaman
     # asal dikekalkan supaya julat imej soalan selepasnya tidak berubah.
+    had = NOMBOR_MAKS if jenis == 'subjektif' else NOMBOR_MAKS_OBJEKTIF
     hal = halaman_soalan(hal)
     if not hal:
         return []
@@ -145,14 +154,14 @@ def cari_permulaan(hal):
     sauh = sorted({0} | {a.end() for a in MULA_RE.finditer(penuh)})
     terbaik = []
     for mula in sauh:
-        calon = _calon_soalan(penuh, halaman_pos, mula)
+        calon = _calon_soalan(penuh, halaman_pos, mula, had=had)
         if _luas(calon) > _luas(terbaik):
             terbaik = calon
     if len(terbaik) >= 6:
         return terbaik
     longgar = []
     for mula in sauh:
-        calon = _calon_soalan(penuh, halaman_pos, mula, SOALAN_LEMBUT_RE)
+        calon = _calon_soalan(penuh, halaman_pos, mula, SOALAN_LEMBUT_RE, had=had)
         if _luas(calon) > _luas(longgar):
             longgar = calon
     return longgar if _luas(longgar) > _luas(terbaik) else terbaik
@@ -167,12 +176,13 @@ def _luas(calon):
     return (len({h for _, h, _ in calon}), len(calon))
 
 
-def _calon_soalan(penuh, halaman_pos, mula, corak=SOALAN_RE):
+def _calon_soalan(penuh, halaman_pos, mula, corak=SOALAN_RE, had=None):
     """Calon permulaan soalan selepas aksara `mula`, menaik (+1/+2 sahaja)."""
     calon = []
+    had = NOMBOR_MAKS if had is None else had
     for m in corak.finditer(penuh):
         n = int(m.group(1))
-        if not 1 <= n <= 60 or m.start() < mula:
+        if not 1 <= n <= had or m.start() < mula:
             continue
         baki = penuh[m.end():(penuh.find('\n', m.end()) + 1) or len(penuh)]
         # nombor di tengah ayat ("9 ialah faktor bagi...") bukan permulaan soalan
@@ -186,7 +196,11 @@ def _calon_soalan(penuh, halaman_pos, mula, corak=SOALAN_RE):
             nxt = ''
             for b in penuh[m.end():m.end() + 300].split('\n')[1:]:
                 b = b.strip()
-                if b and not KOD_HALAMAN_RE.match(b) and not b.isdigit():
+                if re.fullmatch(r'(?:untuk|for|use|utk|km|kegunaan|pemeriksa|examiner[\'’]?s?|'
+                                r'jawapan\s*/?\s*answer)[\W_]*', b, re.I):
+                    continue
+                if (b and not KOD_HALAMAN_RE.match(b) and not b.isdigit()
+                        and not re.fullmatch(r'[\W_]+', b)):
                     nxt = b
                     break
             if len(nxt) < 25 or re.match(r'^\d{1,2}(?:[.)]|\s+[A-Z(])', nxt):
@@ -389,7 +403,7 @@ def step_sempadan(args):
         ringkas['kertas'] += 1
         ringkas['jenis'][jenis] += 1
         # kumpul permulaan soalan; nombor boleh bersendirian di jidar kiri
-        starts = cari_permulaan(hal)
+        starts = cari_permulaan(hal, jenis)
         if not starts:
             baris.append([f'{src}:{stem}#0', f'{src}/{nama}', jenis, '', '', '', '', '',
                           'semakan:tiada-nombor-soalan'])
