@@ -8,6 +8,7 @@ import { getChapter } from '@/lib/chapters'
 import { buildR2Url } from '@/lib/r2'
 import { AnswerBadge, ChapterChip, NeutralChip, QuestionImagePlaceholder } from '@/components/shared'
 import { AnswerSheet } from '@/components/answer-sheet'
+import { ZoomableImage } from '@/components/zoomable-image'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -111,9 +112,9 @@ export default async function QuestionPage({ params, searchParams }: Props) {
 
       <div className="overflow-hidden rounded-lg border bg-surface p-2">
         {imejUrl ? (
-          <img
+          <ZoomableImage
             src={imejUrl}
-            alt={`Soalan ${q.paparanKertas}`}
+            alt={`Soalan ${q.paparanKertas}${q.nomborSoalan ? ` #${q.nomborSoalan}` : ''}`}
             className="mx-auto max-h-[65vh] w-full rounded object-contain"
           />
         ) : (

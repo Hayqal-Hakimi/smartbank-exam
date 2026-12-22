@@ -5,6 +5,7 @@ import { X } from 'lucide-react'
 import type { JenisJawapan } from '@/lib/sets'
 import { AnswerBadge } from '@/components/shared'
 import { Button } from '@/components/ui/button'
+import { ZoomableImage } from '@/components/zoomable-image'
 
 type Props = {
   kertas: string
@@ -59,7 +60,7 @@ export function AnswerSheet({ kertas, jenis, jawapan, jawapanHuruf, skemaUrl }: 
                 <p className="text-xs text-muted">Huruf jawapan sahaja (jalan kira tidak disertakan dalam MVP).</p>
               </div>
             ) : skemaUrl ? (
-              <img
+              <ZoomableImage
                 src={skemaUrl}
                 alt={`Skema jawapan ${kertas}`}
                 className="w-full rounded-md border bg-surface object-contain"
