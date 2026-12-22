@@ -8,6 +8,7 @@ import { FilterRm10 } from '@/components/filter-rm10'
 import { JenisPicker, type JenisOpsyen } from '@/components/jenis-picker'
 import { TapisJawapan } from '@/components/tapis-jawapan'
 import { BarLihat } from '@/components/bar-lihat'
+import { StepIndicator } from '@/components/set/step-indicator'
 
 const MIN_BAB = 2
 const MAX_BAB = 3
@@ -167,6 +168,7 @@ export function ChapterList({ initialChapters, initialAccount }: Props) {
   return (
     <div className="flex flex-1 flex-col gap-4">
       <PageTitle title="Soalan Pantas" description="Pilih 2–3 bab, pilih jenis soalan, kemudian lihat soalan." />
+      <StepIndicator current={jenis ? 2 : 1} />
 
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_22rem] md:items-start">
         <ChapterAccordion dipilih={dipilih} setDipilih={setDipilih} max={MAX_BAB} counts={chapters.counts} />

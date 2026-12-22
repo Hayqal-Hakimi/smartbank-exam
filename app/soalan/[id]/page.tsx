@@ -118,7 +118,7 @@ export default async function QuestionPage({ params, searchParams }: Props) {
             src={imejUrl}
             alt={`Soalan ${q.paparanKertas}${q.nomborSoalan ? ` #${q.nomborSoalan}` : ''}`}
             pecahan={getPecahanImej(q.id)}
-            className="mx-auto max-h-[65vh] w-full rounded object-contain md:max-h-none"
+            className="w-full rounded"
           />
         ) : (
           <QuestionImagePlaceholder className="mx-auto h-[40vh] max-h-[45vh] max-w-full rounded-lg" />
