@@ -6,6 +6,7 @@ import { Check, LogOut, Smartphone, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LockNote, SectionHeading } from '@/components/shared'
 import { cn } from '@/lib/utils'
+import { signInWithGoogle, signOutAction } from '@/app/akaun/actions'
 
 export type AccountClientProps = {
   authenticated: boolean
@@ -166,20 +167,19 @@ export function AkaunClient({
 
       <div className="flex flex-col gap-2">
         {authenticated ? (
-          <form action="/api/auth/signout" method="POST">
+          <form action={signOutAction}>
             <Button type="submit" variant="outline" className="w-full">
               <LogOut className="size-4" aria-hidden="true" />
               Log keluar
             </Button>
           </form>
         ) : googleConfigured ? (
-          <Link
-            href="/api/auth/signin/google"
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border bg-surface px-4 text-sm font-semibold transition-colors hover:border-primary hover:bg-accent"
-          >
-            <GoogleMark />
-            Masuk dengan Google
-          </Link>
+          <form action={signInWithGoogle} className="w-full">
+            <Button type="submit" variant="outline" className="w-full">
+              <GoogleMark />
+              Masuk dengan Google
+            </Button>
+          </form>
         ) : (
           <div className="rounded-lg border border-dashed bg-surface p-3 text-xs text-muted">
             Log masuk Google belum dikonfigurasi pada pelayan ini (`AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` kosong).
