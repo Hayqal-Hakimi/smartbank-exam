@@ -9,6 +9,7 @@ import { buildR2Url } from '@/lib/r2'
 import { AnswerBadge, ChapterChip, NeutralChip, QuestionImagePlaceholder } from '@/components/shared'
 import { AnswerSheet } from '@/components/answer-sheet'
 import { ZoomableImage } from '@/components/zoomable-image'
+import { getPecahanImej } from '@/lib/pecahan-imej'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -116,6 +117,7 @@ export default async function QuestionPage({ params, searchParams }: Props) {
           <ZoomableImage
             src={imejUrl}
             alt={`Soalan ${q.paparanKertas}${q.nomborSoalan ? ` #${q.nomborSoalan}` : ''}`}
+            pecahan={getPecahanImej(q.id)}
             className="mx-auto max-h-[65vh] w-full rounded object-contain md:max-h-none"
           />
         ) : (
