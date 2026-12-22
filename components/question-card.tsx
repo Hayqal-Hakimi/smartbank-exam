@@ -9,6 +9,7 @@ export type QuestionCardData = {
   nomborSoalan: number | null
   jenis: 'objektif' | 'subjektif'
   babUtama: string
+  babSampingan?: string[]
   markah: number
   jawapanStatus: JenisJawapan
   imejKey: string
@@ -26,6 +27,7 @@ export function QuestionCard({
 }) {
   const imejUrl = buildR2Url(question.imejKey)
   const titlePrefix = index !== undefined ? `${index + 1}. ` : ''
+  const babSampingan = (question.babSampingan ?? []).filter((kod) => kod !== question.babUtama)
   const metaLine = `${question.nomborSoalan ? `Soalan ${question.nomborSoalan} · ` : ''}${
     question.jenis === 'objektif' ? 'Objektif (1 markah)' : `${question.markah} markah`
   }`
@@ -52,6 +54,9 @@ export function QuestionCard({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ChapterChip kod={question.babUtama} />
+          {babSampingan.map((kod) => (
+            <ChapterChip key={kod} kod={kod} variant="outline" />
+          ))}
           {question.bercampur && <NeutralChip>Bercampur</NeutralChip>}
           <AnswerBadge jawapan={question.jawapanStatus} />
         </div>

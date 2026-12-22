@@ -79,6 +79,7 @@ export default async function QuestionPage({ params, searchParams }: Props) {
   const navQuery = setId ? `?setId=${encodeURIComponent(setId)}` : ''
 
   const utama = getChapter(q.babUtama)
+  const babSampingan = q.babSampingan.filter((kod) => kod !== q.babUtama)
   const imejUrl = buildR2Url(q.imejKey)
   const skemaUrl = buildR2Url(q.skemaKey)
 
@@ -161,25 +162,20 @@ export default async function QuestionPage({ params, searchParams }: Props) {
       <section aria-label="Butiran" className="rounded-lg border bg-surface px-3">
         <dl className="flex flex-col divide-y text-sm">
           <div className="flex flex-col gap-2 py-3">
-            <dt className="text-xs text-muted">Bab utama</dt>
-            <dd className="flex items-center gap-2">
-              <ChapterChip kod={q.babUtama} />
-              <span className="leading-snug">{utama?.nama ?? q.babUtama}</span>
+            <dt className="text-xs text-muted">{[q.babUtama, ...babSampingan].length > 1 ? 'Bab utama & sampingan' : 'Bab utama'}</dt>
+            <dd className="flex flex-col gap-2">
+              <span className="flex items-center gap-2">
+                <ChapterChip kod={q.babUtama} />
+                <span className="leading-snug">{utama?.nama ?? q.babUtama}</span>
+              </span>
+              {babSampingan.map((kod) => (
+                <span key={kod} className="flex items-center gap-2">
+                  <ChapterChip kod={kod} variant="outline" />
+                  <span className="leading-snug">{getChapter(kod)?.nama ?? kod}</span>
+                </span>
+              ))}
             </dd>
           </div>
-          {q.babSampingan.length > 0 && (
-            <div className="flex flex-col gap-2 py-3">
-              <dt className="text-xs text-muted">Bab sampingan</dt>
-              <dd className="flex flex-col gap-2">
-                {q.babSampingan.map((kod) => (
-                  <span key={kod} className="flex items-center gap-2">
-                    <ChapterChip kod={kod} variant="outline" />
-                    <span className="leading-snug">{getChapter(kod)?.nama ?? kod}</span>
-                  </span>
-                ))}
-              </dd>
-            </div>
-          )}
           <div className="flex min-h-11 items-center justify-between gap-3 py-3">
             <dt className="text-xs text-muted">Jenis</dt>
             <dd className="flex items-center gap-2">

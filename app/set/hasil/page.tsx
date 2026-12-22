@@ -106,6 +106,7 @@ export default async function SetResultPage({ searchParams }: Props) {
                 nomborSoalan: item.question.nomborSoalan,
                 jenis: item.question.jenis,
                 babUtama: item.question.babUtama,
+                babSampingan: item.question.babSampingan,
                 markah: item.question.markah,
                 jawapanStatus: item.question.jawapanStatus,
                 imejKey: item.question.imejKey,
