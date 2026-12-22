@@ -268,5 +268,5 @@ export async function consumeQuotaAndRun<T>(
     })
 
     return { result, quota: summaryAfter }
-  })
+  }, { maxWait: 10_000, timeout: 20_000 })
 }
