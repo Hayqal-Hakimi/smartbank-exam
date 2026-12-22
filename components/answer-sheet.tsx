@@ -2,11 +2,19 @@
 
 import { useRef } from 'react'
 import { X } from 'lucide-react'
-import type { JenisJawapan } from '@/lib/mock-data'
-import { AnswerBadge, DemoNote, QuestionImagePlaceholder } from '@/components/shared'
+import type { JenisJawapan } from '@/lib/sets'
+import { AnswerBadge } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 
-export function AnswerSheet({ kertas, jawapan }: { kertas: string; jawapan: Exclude<JenisJawapan, 'tiada'> }) {
+type Props = {
+  kertas: string
+  jenis: 'objektif' | 'subjektif'
+  jawapan: Exclude<JenisJawapan, 'tiada'>
+  jawapanHuruf?: string | null
+  skemaUrl?: string | null
+}
+
+export function AnswerSheet({ kertas, jenis, jawapan, jawapanHuruf, skemaUrl }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const label = jawapan === 'ada_skema' ? 'Lihat skema jawapan' : 'Lihat cadangan jawapan'
   const title = jawapan === 'ada_skema' ? 'Skema jawapan' : 'Cadangan jawapan'
@@ -44,12 +52,24 @@ export function AnswerSheet({ kertas, jawapan }: { kertas: string; jawapan: Excl
           </div>
 
           <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
-            <QuestionImagePlaceholder label="halaman 1" className="aspect-[1/1.414] w-full" />
-            <QuestionImagePlaceholder label="halaman 2" className="aspect-[1/1.414] w-full" />
+            {jenis === 'objektif' && jawapanHuruf ? (
+              <div className="flex flex-col items-center justify-center gap-2 rounded-lg border bg-surface-2 p-6 text-center">
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted">Jawapan Objektif</span>
+                <span className="text-3xl font-bold text-primary">{jawapanHuruf}</span>
+                <p className="text-xs text-muted">Huruf jawapan sahaja (jalan kira tidak disertakan dalam MVP).</p>
+              </div>
+            ) : skemaUrl ? (
+              <img
+                src={skemaUrl}
+                alt={`Skema jawapan ${kertas}`}
+                className="w-full rounded-md border bg-surface object-contain"
+              />
+            ) : (
+              <p className="text-sm text-muted">Imej skema tidak tersedia untuk paparan ini.</p>
+            )}
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-t p-4">
-            <DemoNote />
+          <div className="flex items-center justify-end gap-3 border-t p-4">
             <Button variant="outline" onClick={() => ref.current?.close()}>
               Tutup
             </Button>

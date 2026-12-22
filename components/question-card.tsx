@@ -1,24 +1,59 @@
 import Link from 'next/link'
-import type { Question } from '@/lib/mock-data'
-import { AnswerBadge, ChapterChip, QuestionImagePlaceholder } from '@/components/shared'
+import type { JenisJawapan } from '@/lib/sets'
+import { buildR2Url } from '@/lib/r2'
+import { AnswerBadge, ChapterChip, NeutralChip, QuestionImagePlaceholder } from '@/components/shared'
 
-export function QuestionCard({ question, query = '' }: { question: Question; query?: string }) {
+export type QuestionCardData = {
+  id: string
+  paparanKertas: string
+  nomborSoalan: number | null
+  jenis: 'objektif' | 'subjektif'
+  babUtama: string
+  markah: number
+  jawapanStatus: JenisJawapan
+  imejKey: string
+  bercampur?: boolean
+}
+
+export function QuestionCard({
+  question,
+  index,
+  query = '',
+}: {
+  question: QuestionCardData
+  index?: number
+  query?: string
+}) {
+  const imejUrl = buildR2Url(question.imejKey)
+  const titlePrefix = index !== undefined ? `${index + 1}. ` : ''
+  const metaLine = `${question.nomborSoalan ? `Soalan ${question.nomborSoalan} · ` : ''}${
+    question.jenis === 'objektif' ? 'Objektif (1 markah)' : `${question.markah} markah`
+  }`
+
   return (
     <Link
-      href={`/soalan/${question.id}${query}`}
+      href={`/soalan/${encodeURIComponent(question.id)}${query}`}
       className="flex h-full min-h-24 gap-3 rounded-lg border bg-surface p-3 transition-colors duration-150 hover:border-primary"
     >
-      <QuestionImagePlaceholder className="w-14 shrink-0 self-start" />
+      {imejUrl ? (
+        <img
+          src={imejUrl}
+          alt={`Pratonton ${question.paparanKertas}`}
+          loading="lazy"
+          className="aspect-[3/4] w-16 shrink-0 self-start rounded-md border bg-surface-2 object-cover object-top"
+        />
+      ) : (
+        <QuestionImagePlaceholder className="w-16 shrink-0 self-start" />
+      )}
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex flex-col">
-          <p className="truncate text-sm font-semibold">{question.kertas}</p>
-          <p className="text-xs text-muted tabular-nums">
-            {`Halaman ${question.halaman} · ${question.markah !== null ? `${question.markah} markah` : 'Objektif'}`}
-          </p>
+          <p className="truncate text-sm font-semibold">{`${titlePrefix}${question.paparanKertas}`}</p>
+          <p className="text-xs text-muted tabular-nums">{metaLine}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ChapterChip kod={question.babUtama} />
-          <AnswerBadge jawapan={question.jawapan} />
+          {question.bercampur && <NeutralChip>Bercampur</NeutralChip>}
+          <AnswerBadge jawapan={question.jawapanStatus} />
         </div>
       </div>
     </Link>
@@ -28,7 +63,7 @@ export function QuestionCard({ question, query = '' }: { question: Question; que
 export function QuestionCardSkeleton() {
   return (
     <div aria-hidden="true" className="flex min-h-24 gap-3 rounded-lg border border-dashed bg-surface p-3">
-      <div className="aspect-[3/4] w-14 shrink-0 rounded-md bg-surface-2" />
+      <div className="aspect-[3/4] w-16 shrink-0 rounded-md bg-surface-2" />
       <div className="flex flex-1 flex-col gap-2">
         <div className="h-4 w-3/4 rounded-sm bg-surface-2" />
         <div className="h-3 w-1/3 rounded-sm bg-surface-2" />

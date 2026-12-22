@@ -1,5 +1,5 @@
 import { Info, Lock } from 'lucide-react'
-import type { JenisJawapan } from '@/lib/mock-data'
+import type { JenisJawapan } from '@/lib/sets'
 import { cn } from '@/lib/utils'
 
 export const ANSWER_LABEL: Record<JenisJawapan, string> = {

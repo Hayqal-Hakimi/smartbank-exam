@@ -1,12 +1,13 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { ChevronLeft, FileDown } from 'lucide-react'
-import { getChapter } from '@/lib/mock-data'
-import { buildPool, isSetType, parseBabParam, parseHanyaJawapan, type SetType } from '@/lib/sets'
-import { ChapterChip, DemoNote, PageTitle } from '@/components/shared'
+import { ChevronLeft } from 'lucide-react'
+import { auth } from '@/auth'
+import { prisma } from '@/lib/prisma'
+import { getChapter } from '@/lib/chapters'
+import { ChapterChip, PageTitle } from '@/components/shared'
 import { QuestionCard } from '@/components/question-card'
-import { Button } from '@/components/ui/button'
+import { PdfActions } from '@/components/pdf-actions'
 
 export const metadata: Metadata = { title: 'Soalan Pantas — SmartBank Study' }
 
@@ -14,18 +15,35 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
-const NAMA: Record<SetType, string> = { campur: 'Campur', objektif: 'Objektif', subjektif: 'Subjektif' }
+const NAMA_JENIS = {
+  campur: 'Campur',
+  objektif: 'Objektif',
+  subjektif: 'Subjektif',
+} as const
 
 export default async function PantasPage({ searchParams }: Props) {
   const sp = await searchParams
-  const bab = parseBabParam(typeof sp.bab === 'string' ? sp.bab : null)
-  const jenisParam = typeof sp.jenis === 'string' ? sp.jenis : null
-  const hanyaJawapan = parseHanyaJawapan(typeof sp.jawapan === 'string' ? sp.jawapan : null)
+  const setId = typeof sp.id === 'string' ? sp.id : null
+  if (!setId) redirect('/')
 
-  if (bab.length === 0 || !isSetType(jenisParam)) redirect('/')
+  const session = await auth()
+  if (!session?.user?.id) redirect('/akaun')
 
-  const senarai = buildPool(bab, jenisParam, hanyaJawapan)
-  const query = `bab=${bab.join(',')}&jenis=${jenisParam}${hanyaJawapan ? '&jawapan=1' : ''}`
+  const generatedSet = await prisma.generatedSet.findFirst({
+    where: { id: setId, userId: session.user.id },
+    include: {
+      items: {
+        orderBy: { turutan: 'asc' },
+        include: { question: true },
+      },
+    },
+  })
+
+  if (!generatedSet) redirect('/')
+
+  const items = generatedSet.items
+  const tiadaSkema = items.filter((item) => item.question.jawapanStatus === 'tiada')
+  const tajuk = `Soalan Pantas (${NAMA_JENIS[generatedSet.jenis]})`
 
   return (
     <div className="flex flex-col gap-3">
@@ -39,47 +57,76 @@ export default async function PantasPage({ searchParams }: Props) {
 
       <PageTitle
         title="Soalan anda"
-        description={`${senarai.length} soalan ${NAMA[jenisParam]} daripada ${bab.length} bab.`}
+        description={`${items.length} soalan ${NAMA_JENIS[generatedSet.jenis]} daripada ${generatedSet.babKod.length} bab · ${generatedSet.jumlahMarkah} markah.`}
       />
 
       <p className="flex flex-wrap items-center gap-1">
-        {bab.map((k) => (
+        {generatedSet.babKod.map((k) => (
           <ChapterChip key={k} kod={k} />
         ))}
         <Link href="/" className="text-xs font-semibold text-primary underline-offset-2 hover:underline">
-          Tukar pilihan
+          Jana baru
         </Link>
       </p>
 
-      {senarai.length === 0 ? (
-        <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed bg-surface p-4">
-          <p className="text-sm leading-relaxed text-muted">
-            {`Tiada soalan ${NAMA[jenisParam].toLowerCase()}${hanyaJawapan ? ' yang ada skema' : ''} dalam bab yang dipilih.`}
+      {tiadaSkema.length > 0 && (
+        <div className="rounded-lg border border-warn/40 bg-surface p-3 text-xs leading-relaxed text-warn">
+          <p className="font-semibold">
+            {`${tiadaSkema.length} soalan berikut tiada skema jawapan (tetap disertakan dalam PDF soalan):`}
           </p>
-          <Link href="/" className="text-sm font-semibold text-primary">
-            Pilih jenis lain
-          </Link>
+          <p className="mt-1">
+            {tiadaSkema.map((x) => `Soalan ${x.turutan} (${x.question.babUtama})`).join(' · ')}
+          </p>
         </div>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {senarai.map((q) => (
-            <li key={q.id}>
-              <QuestionCard question={q} query={`?${query}`} />
-            </li>
-          ))}
-        </ul>
       )}
 
-      <div className="sticky bottom-16 z-10 -mx-4 flex flex-col gap-1 border-t bg-surface px-4 py-3">
-        <Button disabled className="w-full">
-          <FileDown aria-hidden="true" />
-          Jana PDF
-        </Button>
-        <DemoNote />
-      </div>
+      <ul className="flex flex-col gap-3">
+        {items.map((item) => (
+          <li key={item.id}>
+            <QuestionCard
+              index={item.turutan - 1}
+              question={{
+                id: item.question.id,
+                paparanKertas: item.question.paparanKertas,
+                nomborSoalan: item.question.nomborSoalan,
+                jenis: item.question.jenis,
+                babUtama: item.question.babUtama,
+                markah: item.question.markah,
+                jawapanStatus: item.question.jawapanStatus,
+                imejKey: item.question.imejKey,
+                bercampur: item.question.bercampur,
+              }}
+              query={`?setId=${encodeURIComponent(generatedSet.id)}`}
+            />
+          </li>
+        ))}
+      </ul>
+
+      <PdfActions
+        payload={{
+          id: generatedSet.id,
+          tajuk,
+          babKod: generatedSet.babKod,
+          jumlahMarkah: generatedSet.jumlahMarkah,
+          notaTambahan: generatedSet.notaTambahan,
+          items: items.map((item) => ({
+            id: item.question.id,
+            turutan: item.turutan,
+            paparanKertas: item.question.paparanKertas,
+            nomborSoalan: item.question.nomborSoalan,
+            jenis: item.question.jenis,
+            babUtama: item.question.babUtama,
+            markah: item.question.markah,
+            jawapanStatus: item.question.jawapanStatus,
+            jawapanHuruf: item.question.jawapanHuruf,
+            imejKey: item.question.imejKey,
+            skemaKey: item.question.skemaKey,
+          })),
+        }}
+      />
 
       <p className="text-xs leading-relaxed text-muted">
-        {`Bab tersedia: ${bab.map((k) => getChapter(k)?.nama ?? k).join(' · ')}`}
+        {`Bab terlibat: ${generatedSet.babKod.map((k) => getChapter(k)?.nama ?? k).join(' · ')}`}
       </p>
     </div>
   )

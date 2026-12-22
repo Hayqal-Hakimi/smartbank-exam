@@ -1,0 +1,265 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PlanTier {
+  PERCUMA
+  RM5
+  RM10
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum QuestionKind {
+  objektif
+  subjektif
+}
+
+enum AnswerStatus {
+  ada_skema
+  cadangan_sahaja
+  tiada
+}
+
+enum MissingReason {
+  kertas
+  carian
+}
+
+enum SetMode {
+  PANTAS
+  SET
+}
+
+enum SetKind {
+  subjektif
+  campur
+  objektif
+}
+
+enum UsageAction {
+  SET_GENERATED
+  PDF_GENERATED
+}
+
+enum PaymentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  plan          PlanTier  @default(PERCUMA)
+  planExpiresAt DateTime?
+  role          UserRole  @default(USER)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts           Account[]
+  sessions           Session[]
+  devices            UserDevice[]
+  usageEvents        UsageEvent[]
+  generatedSets      GeneratedSet[]
+  savedSets          SavedSet[]
+  paymentSubmissions PaymentSubmission[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+model Question {
+  id            String         @id
+  kertas        String
+  paparanKertas String
+  sumber        String
+  tahun         Int?
+  negeri        String?
+  nomborSoalan  Int?
+  jenis         QuestionKind
+  babUtama      String
+  babSampingan  String[]       @default([])
+  markah        Int            @default(1)
+  jawapanStatus AnswerStatus
+  jawapanHuruf  String?
+  puncaTiada    MissingReason?
+  imejKey       String
+  skemaKey      String?
+  atribusi      String?
+  kongsi        Decimal?       @db.Decimal(5, 4)
+  bercampur     Boolean        @default(false)
+  aktif         Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  setItems GeneratedSetItem[]
+
+  @@index([babUtama, jenis, jawapanStatus])
+  @@index([tahun, negeri])
+  @@index([aktif])
+  @@map("questions")
+}
+
+model GeneratedSet {
+  id            String   @id @default(cuid())
+  userId        String
+  mode          SetMode
+  jenis         SetKind
+  babKod        String[]
+  hanyaSkema    Boolean  @default(false)
+  tapisTahun    Int?
+  tapisNegeri   String?
+  sasaranMarkah Int?
+  jumlahMarkah  Int
+  notaTambahan  String?
+  createdAt     DateTime @default(now())
+
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     GeneratedSetItem[]
+  savedSets SavedSet[]
+
+  @@index([userId, createdAt])
+  @@map("generated_sets")
+}
+
+model GeneratedSetItem {
+  id         String @id @default(cuid())
+  setId      String
+  questionId String
+  turutan    Int
+
+  generatedSet GeneratedSet @relation(fields: [setId], references: [id], onDelete: Cascade)
+  question     Question     @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([setId, turutan])
+  @@index([questionId])
+  @@map("generated_set_items")
+}
+
+model SavedSet {
+  id             String   @id @default(cuid())
+  userId         String
+  generatedSetId String
+  nama           String
+  jumlahMarkah   Int
+  createdAt      DateTime @default(now())
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  generatedSet GeneratedSet @relation(fields: [generatedSetId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("saved_sets")
+}
+
+model UsageEvent {
+  id         String      @id @default(cuid())
+  userId     String
+  action     UsageAction
+  refId      String?
+  planAtTime PlanTier
+  ipAddress  String?
+  deviceId   String?
+  createdAt  DateTime    @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, action, createdAt])
+  @@map("usage_events")
+}
+
+model UserDevice {
+  id          String   @id @default(cuid())
+  userId      String
+  deviceToken String
+  userAgent   String?
+  lastIp      String?
+  lastSeenAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, deviceToken])
+  @@index([userId, lastSeenAt])
+  @@map("user_devices")
+}
+
+model PaymentSubmission {
+  id             String        @id @default(cuid())
+  userId         String
+  plan           PlanTier
+  amountSen      Int
+  transactionRef String        @unique
+  nota           String?
+  status         PaymentStatus @default(PENDING)
+  reviewedBy     String?
+  reviewedAt     DateTime?
+  createdAt      DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@map("payment_submissions")
+}
+
+model KeywordCandidate {
+  id         String   @id @default(cuid())
+  term       String   @unique
+  hitCount   Int      @default(1)
+  lastUserId String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@map("keyword_candidates")
+}

@@ -1,21 +1,46 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { CHAPTERS, countQuestionsByChapter, type Tingkatan } from '@/lib/mock-data'
+import { CHAPTERS, CHAPTER_GROUPS } from '@/lib/chapters'
+import { searchChapterKeywords } from '@/lib/kamus'
 import { ChapterChip } from '@/components/shared'
 import { cn } from '@/lib/utils'
 
-const TINGKATAN: Tingkatan[] = [4, 5]
+const NOTIS_CALON = 'Kata kunci tiada dalam kamus bab — direkod sebagai calon baharu.'
 
 type Props = {
   dipilih: string[]
   setDipilih: (kod: string[]) => void
   max: number
+  counts: Record<string, number>
 }
 
-export function ChapterAccordion({ dipilih, setDipilih, max }: Props) {
+export function ChapterAccordion({ dipilih, setDipilih, max, counts }: Props) {
   const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [notisCalon, setNotisCalon] = useState<string | null>(null)
+  const dihantarRef = useRef<Set<string>>(new Set())
+
+  const carian = searchChapterKeywords(query)
+
+  const hantarCalon = useCallback((term: string) => {
+    if (!term || dihantarRef.current.has(term)) return
+    dihantarRef.current.add(term)
+    void fetch('/api/keywords/candidate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ term }),
+    }).catch(() => {})
+    setNotisCalon(NOTIS_CALON)
+  }, [])
+
+  useEffect(() => {
+    if (!carian.isUnknown) return
+    const term = carian.query
+    const timer = window.setTimeout(() => hantarCalon(term), 800)
+    return () => window.clearTimeout(timer)
+  }, [carian.isUnknown, carian.query, hantarCalon])
 
   function toggle(kod: string) {
     if (dipilih.includes(kod)) {
@@ -24,6 +49,11 @@ export function ChapterAccordion({ dipilih, setDipilih, max }: Props) {
     }
     if (dipilih.length >= max) return
     setDipilih([...dipilih, kod])
+  }
+
+  function pilihDariCarian(kod: string) {
+    toggle(kod)
+    setOpen(true)
   }
 
   return (
@@ -58,11 +88,67 @@ export function ChapterAccordion({ dipilih, setDipilih, max }: Props) {
 
       {open && (
         <div id="senarai-bab" className="flex flex-col gap-3 border-t p-2">
-          {TINGKATAN.map((t) => (
-            <fieldset key={t} className="flex flex-col gap-1">
-              <legend className="px-2 pb-1 text-xs font-semibold text-muted">{`Tingkatan ${t}`}</legend>
-              {CHAPTERS.filter((c) => c.tingkatan === t).map((c) => {
-                const count = countQuestionsByChapter(c.kod)
+          <div className="flex flex-col gap-2 px-1 pt-1">
+            <label htmlFor="cari-kata-kunci" className="text-xs font-semibold text-muted">
+              Carian kata kunci kamus bab
+            </label>
+            <input
+              id="cari-kata-kunci"
+              type="search"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setNotisCalon(null)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && carian.isUnknown) {
+                  e.preventDefault()
+                  hantarCalon(carian.query)
+                }
+              }}
+              placeholder="Cari kata kunci bab (cth. matriks, kuadratik)..."
+              autoComplete="off"
+              className="min-h-11 w-full rounded-md border border-border bg-surface px-3 text-sm text-text placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            />
+
+            {carian.matches.length > 0 && (
+              <div className="flex flex-wrap gap-2" aria-live="polite">
+                {carian.matches.map((m) => {
+                  const checked = dipilih.includes(m.kod)
+                  const penuh = dipilih.length >= max && !checked
+                  return (
+                    <button
+                      key={m.kod}
+                      type="button"
+                      onClick={() => pilihDariCarian(m.kod)}
+                      disabled={penuh}
+                      aria-pressed={checked}
+                      title={m.matchedTerms.join(', ')}
+                      className={cn(
+                        'inline-flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-left text-xs transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50',
+                        checked ? 'border-primary bg-accent text-primary' : 'border-border bg-surface text-text hover:border-primary',
+                      )}
+                    >
+                      <span className="shrink-0 font-semibold whitespace-nowrap tabular-nums">{m.kod}</span>
+                      <span className="min-w-0 max-w-56 truncate">{m.nama}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            {notisCalon && (
+              <p role="status" aria-live="polite" className="text-xs leading-relaxed text-muted">
+                {notisCalon}
+              </p>
+            )}
+          </div>
+
+          {CHAPTER_GROUPS.map((g) => (
+            <fieldset key={g.tahap} className="flex flex-col gap-1">
+              <legend className="px-2 pb-1 text-xs font-semibold text-muted">{g.label}</legend>
+              {CHAPTERS.filter((c) => c.tahap === g.tahap).map((c) => {
+                const count = counts[c.kod] ?? 0
                 const checked = dipilih.includes(c.kod)
                 const penuh = dipilih.length >= max && !checked
                 const mati = count === 0 || penuh
@@ -85,7 +171,7 @@ export function ChapterAccordion({ dipilih, setDipilih, max }: Props) {
                     <span className="w-12 shrink-0 text-xs font-semibold whitespace-nowrap tabular-nums">{c.kod}</span>
                     <span className={cn('min-w-0 flex-1 leading-snug', checked && 'text-primary')}>{c.nama}</span>
                     <span className={cn('shrink-0 text-xs tabular-nums', checked ? 'text-primary' : 'text-muted')}>
-                      {count} soalan
+                      {`${count} soalan`}
                     </span>
                   </label>
                 )

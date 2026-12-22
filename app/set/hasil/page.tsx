@@ -1,10 +1,15 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { ChevronLeft, FileDown } from 'lucide-react'
-import { buildPool, getSetType, isSetType, parseBabParam, parseHanyaJawapan, totalMarkah } from '@/lib/sets'
-import { AnswerBadge, ChapterChip, DemoNote, LockNote, QuestionImagePlaceholder } from '@/components/shared'
-import { Button } from '@/components/ui/button'
+import { ChevronLeft } from 'lucide-react'
+import { auth } from '@/auth'
+import { prisma } from '@/lib/prisma'
+import { PLAN_POLICIES } from '@/lib/config'
+import { getEffectivePlan } from '@/lib/quota'
+import { getSetType } from '@/lib/sets'
+import { ChapterChip } from '@/components/shared'
+import { QuestionCard } from '@/components/question-card'
+import { PdfActions } from '@/components/pdf-actions'
 
 export const metadata: Metadata = { title: 'Set Soalan — SmartBank Study' }
 
@@ -14,16 +19,42 @@ type Props = {
 
 export default async function SetResultPage({ searchParams }: Props) {
   const sp = await searchParams
-  const bab = parseBabParam(typeof sp.bab === 'string' ? sp.bab : null)
-  const jenis = isSetType(typeof sp.jenis === 'string' ? sp.jenis : null) ? (sp.jenis as string) : null
-  const hanyaJawapan = parseHanyaJawapan(typeof sp.jawapan === 'string' ? sp.jawapan : null)
+  const setId = typeof sp.id === 'string' ? sp.id : null
+  if (!setId) redirect('/set')
 
-  if (bab.length === 0 || jenis === null || !isSetType(jenis)) redirect('/set')
+  const session = await auth()
+  if (!session?.user?.id) redirect('/akaun')
 
-  const spesifikasi = getSetType(jenis)
-  const pool = buildPool(bab, jenis, hanyaJawapan)
-  const markah = totalMarkah(pool)
-  const tiadaSkema = pool.filter((q) => q.jawapan === 'tiada').length
+  const [generatedSet, dbUser, existingSaved] = await Promise.all([
+    prisma.generatedSet.findFirst({
+      where: { id: setId, userId: session.user.id },
+      include: {
+        items: {
+          orderBy: { turutan: 'asc' },
+          include: { question: true },
+        },
+      },
+    }),
+    prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { plan: true, planExpiresAt: true },
+    }),
+    prisma.savedSet.findFirst({
+      where: { generatedSetId: setId, userId: session.user.id },
+      select: { id: true },
+    }),
+  ])
+
+  if (!generatedSet) redirect('/set')
+
+  const effectivePlan = dbUser
+    ? getEffectivePlan(dbUser.plan, dbUser.planExpiresAt)
+    : 'PERCUMA'
+  const canSaveSet = PLAN_POLICIES[effectivePlan].allowSaveSet
+  const spesifikasi = getSetType(generatedSet.jenis)
+  const items = generatedSet.items
+  const tiadaSkema = items.filter((item) => item.question.jawapanStatus === 'tiada')
+  const tajuk = `Set ${spesifikasi?.nama ?? generatedSet.jenis} (${generatedSet.babKod.join(', ')})`
 
   return (
     <div className="flex flex-col gap-3">
@@ -38,76 +69,79 @@ export default async function SetResultPage({ searchParams }: Props) {
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">Set anda</h1>
         <p className="text-sm text-muted tabular-nums">
-          {`${bab.length} bab · ${spesifikasi?.nama ?? jenis} · ${pool.length} unit · ${markah} markah`}
+          {`${generatedSet.babKod.length} bab · ${spesifikasi?.nama ?? generatedSet.jenis} · ${items.length} unit · ${generatedSet.jumlahMarkah} markah`}
         </p>
         <p className="flex flex-wrap gap-1 pt-1">
-          {bab.map((k) => (
+          {generatedSet.babKod.map((k) => (
             <ChapterChip key={k} kod={k} />
           ))}
         </p>
       </div>
 
-      {pool.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed bg-surface p-4">
-          <p className="text-sm leading-relaxed text-muted">
-            Tiada soalan {spesifikasi?.nama.toLowerCase()} dalam bab yang dipilih. Kembali dan pilih jenis atau bab lain.
-          </p>
-          <Link href="/set" className="text-sm font-semibold text-primary">
-            Tukar pilihan
-          </Link>
-        </div>
-      ) : (
-        <>
-          <ul className="flex flex-col gap-2">
-            {pool.map((q, i) => (
-              <li key={q.id}>
-                <Link
-                  href={`/soalan/${q.id}`}
-                  className="flex min-h-24 gap-3 rounded-lg border bg-surface p-3 transition-colors duration-150 hover:border-primary"
-                >
-                  <QuestionImagePlaceholder className="w-14 shrink-0 self-start" />
-                  <div className="flex min-w-0 flex-1 flex-col gap-2">
-                    <div className="flex flex-col">
-                      <p className="truncate text-sm font-semibold">
-                        {`${i + 1}. ${q.kertas}`}
-                      </p>
-                      <p className="text-xs text-muted tabular-nums">
-                        {`Halaman ${q.halaman} · ${q.markah !== null ? `${q.markah} markah` : 'Objektif'}`}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <ChapterChip kod={q.babUtama} />
-                      <AnswerBadge jawapan={q.jawapan} />
-                    </div>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-
-          {tiadaSkema > 0 && (
-            <p className="rounded-md bg-surface-2 px-3 py-2 text-xs leading-relaxed text-muted">
-              {`${tiadaSkema} unit tiada skema jawapan. PDF soalan tetap dijana; PDF skema hanya mengandungi unit yang ada skema.`}
-            </p>
-          )}
-
-          <div className="sticky bottom-16 z-10 -mx-4 flex flex-col gap-2 border-t bg-surface px-4 py-3">
-            <div className="grid grid-cols-2 gap-2">
-              <Button disabled>
-                <FileDown aria-hidden="true" />
-                Jana PDF
-              </Button>
-              <Button variant="outline" disabled>
-                Simpan set
-              </Button>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <DemoNote />
-              <LockNote>RM10</LockNote>
-            </div>
-          </div>
-        </>
+      {generatedSet.notaTambahan && (
+        <p className="rounded-lg border border-primary/30 bg-accent px-3 py-2 text-xs font-medium text-primary">
+          {generatedSet.notaTambahan}
+        </p>
       )}
+
+      {tiadaSkema.length > 0 && (
+        <div className="rounded-lg border border-warn/40 bg-surface p-3 text-xs leading-relaxed text-warn">
+          <p className="font-semibold">
+            {`${tiadaSkema.length} unit tiada skema jawapan (disenaraikan di muka depan PDF):`}
+          </p>
+          <p className="mt-1">
+            {tiadaSkema.map((x) => `Soalan ${x.turutan} (${x.question.babUtama})`).join(' · ')}
+          </p>
+        </div>
+      )}
+
+      <ul className="flex flex-col gap-2">
+        {items.map((item) => (
+          <li key={item.id}>
+            <QuestionCard
+              index={item.turutan - 1}
+              question={{
+                id: item.question.id,
+                paparanKertas: item.question.paparanKertas,
+                nomborSoalan: item.question.nomborSoalan,
+                jenis: item.question.jenis,
+                babUtama: item.question.babUtama,
+                markah: item.question.markah,
+                jawapanStatus: item.question.jawapanStatus,
+                imejKey: item.question.imejKey,
+                bercampur: item.question.bercampur,
+              }}
+              query={`?setId=${encodeURIComponent(generatedSet.id)}`}
+            />
+          </li>
+        ))}
+      </ul>
+
+      <PdfActions
+        showSaveSet
+        canSaveSet={canSaveSet}
+        initialSaved={Boolean(existingSaved)}
+        payload={{
+          id: generatedSet.id,
+          tajuk,
+          babKod: generatedSet.babKod,
+          jumlahMarkah: generatedSet.jumlahMarkah,
+          notaTambahan: generatedSet.notaTambahan,
+          items: items.map((item) => ({
+            id: item.question.id,
+            turutan: item.turutan,
+            paparanKertas: item.question.paparanKertas,
+            nomborSoalan: item.question.nomborSoalan,
+            jenis: item.question.jenis,
+            babUtama: item.question.babUtama,
+            markah: item.question.markah,
+            jawapanStatus: item.question.jawapanStatus,
+            jawapanHuruf: item.question.jawapanHuruf,
+            imejKey: item.question.imejKey,
+            skemaKey: item.question.skemaKey,
+          })),
+        }}
+      />
     </div>
   )
 }

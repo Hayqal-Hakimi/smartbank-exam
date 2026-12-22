@@ -1,0 +1,54 @@
+import { NextResponse } from 'next/server'
+import { auth } from '@/auth'
+import { APP_CONFIG, PLAN_POLICIES } from '@/lib/config'
+import { prisma } from '@/lib/prisma'
+import { getUserQuotaStatus } from '@/lib/quota'
+import { handleApiError } from '@/lib/api-helpers'
+
+export async function GET() {
+  try {
+    const session = await auth()
+    if (!session?.user) {
+      return NextResponse.json({
+        authenticated: false,
+        freePolicy: PLAN_POLICIES.PERCUMA,
+      })
+    }
+
+    const userId = session.user.id
+    const [quota, devices, payments, savedSets] = await Promise.all([
+      getUserQuotaStatus(userId),
+      prisma.userDevice.findMany({
+        where: { userId },
+        orderBy: { lastSeenAt: 'desc' },
+      }),
+      prisma.paymentSubmission.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+      }),
+      prisma.savedSet.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ])
+
+    return NextResponse.json({
+      authenticated: true,
+      user: {
+        id: session.user.id,
+        name: session.user.name ?? null,
+        email: session.user.email ?? null,
+        image: session.user.image ?? null,
+        role: session.user.role,
+      },
+      quota,
+      devices,
+      payments,
+      savedSets,
+      maxDevices: APP_CONFIG.maxDevicesPerUser,
+    })
+  } catch (err) {
+    return handleApiError(err)
+  }
+}

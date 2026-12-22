@@ -1,34 +1,79 @@
+import Link from 'next/link'
 import { TAJUK_KUOTA, KUOTA_PERCUMA, ARIA_KUOTA } from '@/lib/kuota'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
-type Props = {
-  href: string
-  sedia: boolean
-  nota?: string
+type Quota = {
+  setRemaining: number
+  pdfRemaining: number
+  windowLabel?: string
 }
 
-export function BarLihat({ href, sedia, nota }: Props) {
+type Props = {
+  href?: string
+  onClick?: () => void
+  loading?: boolean
+  sedia: boolean
+  nota?: string
+  error?: string | null
+  quota?: Quota | null
+}
+
+export function BarLihat({ href = '#', onClick, loading = false, sedia, nota, error, quota }: Props) {
+  const setRemaining = quota?.setRemaining ?? KUOTA_PERCUMA.set
+  const pdfRemaining = quota?.pdfRemaining ?? KUOTA_PERCUMA.pdf
+  const ariaKuota = quota
+    ? `Baki kuota: ${setRemaining} set, ${pdfRemaining} PDF`
+    : ARIA_KUOTA
+  const tajukKuota = quota?.windowLabel
+    ? `${ariaKuota} (${quota.windowLabel})`
+    : quota
+      ? ariaKuota
+      : TAJUK_KUOTA
+  const label = loading ? 'Menjana...' : 'Lihat soalan'
+  const butangMati = !sedia || loading
+
   return (
     <div className="sticky bottom-16 z-10 mt-auto -mx-4 flex flex-col gap-1 border-t bg-surface px-4 py-3">
       <div className="flex items-center gap-3">
-        <a
-          href={href}
-          aria-disabled={!sedia}
-          className={cn(buttonVariants(), 'flex-1', !sedia && 'pointer-events-none opacity-50')}
-        >
-          Lihat soalan
-        </a>
+        {onClick ? (
+          <button
+            type="button"
+            onClick={onClick}
+            disabled={butangMati}
+            aria-busy={loading}
+            className={cn(buttonVariants(), 'flex-1')}
+          >
+            {label}
+          </button>
+        ) : (
+          <a
+            href={href}
+            aria-disabled={butangMati}
+            aria-busy={loading}
+            className={cn(buttonVariants(), 'flex-1', butangMati && 'pointer-events-none opacity-50')}
+          >
+            {label}
+          </a>
+        )}
         <span
-          title={TAJUK_KUOTA}
-          aria-label={ARIA_KUOTA}
+          title={tajukKuota}
+          aria-label={ariaKuota}
           className="shrink-0 text-xs leading-tight text-muted tabular-nums"
         >
-          {`${KUOTA_PERCUMA.set} set`}
+          {`${setRemaining} set`}
           <br />
-          {`${KUOTA_PERCUMA.pdf} PDF`}
+          {`${pdfRemaining} PDF`}
         </span>
       </div>
+      {error && (
+        <p role="alert" className="text-xs leading-relaxed font-semibold text-danger">
+          {error}{' '}
+          <Link href="/akaun" className="font-semibold text-primary underline underline-offset-2">
+            Buka halaman Akaun
+          </Link>
+        </p>
+      )}
       {!sedia && nota && <p className="text-xs text-muted">{nota}</p>}
     </div>
   )

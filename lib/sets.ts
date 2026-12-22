@@ -1,6 +1,8 @@
-import { QUESTIONS, getChapter, type Question } from '@/lib/mock-data'
+import { isValidChapterCode } from '@/lib/chapters'
 
 export type SetType = 'subjektif' | 'campur' | 'objektif'
+export type JenisJawapan = 'ada_skema' | 'cadangan_sahaja' | 'tiada'
+export type PuncaTiada = 'kertas' | 'carian'
 
 export const SET_TYPES: { value: SetType; nama: string; butiran: string }[] = [
   { value: 'subjektif', nama: 'Subjektif', butiran: '100 markah' },
@@ -16,28 +18,18 @@ export function getSetType(value: SetType) {
   return SET_TYPES.find((s) => s.value === value)
 }
 
-export function buildPool(bab: string[], jenis: SetType, hanyaJawapan = false): Question[] {
-  return QUESTIONS.filter(
-    (q) => bab.includes(q.babUtama) && (jenis === 'campur' || q.jenis === jenis) && adaJawapan(q, hanyaJawapan),
-  )
-}
-
-export function adaJawapan(q: Question, hanyaJawapan: boolean): boolean {
-  return !hanyaJawapan || q.jawapan !== 'tiada'
-}
-
 export function parseHanyaJawapan(raw: string | null | undefined): boolean {
   return raw === '1'
 }
 
-export function totalMarkah(pool: Question[]): number {
-  return pool.reduce((n, q) => n + (q.markah ?? 1), 0)
-}
-
 export function parseBabParam(raw: string | null | undefined): string[] {
   if (!raw) return []
-  return raw
-    .split(',')
-    .map((k) => k.trim())
-    .filter((k) => getChapter(k) !== undefined)
+  const seen = new Set<string>()
+  for (const part of raw.split(',')) {
+    const k = part.trim()
+    if (k && isValidChapterCode(k)) {
+      seen.add(k)
+    }
+  }
+  return Array.from(seen)
 }
