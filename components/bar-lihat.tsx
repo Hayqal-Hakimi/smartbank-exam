@@ -7,6 +7,7 @@ type Quota = {
   setRemaining: number
   pdfRemaining: number
   windowLabel?: string
+  unlimited?: boolean
 }
 
 type Props = {
@@ -22,9 +23,11 @@ type Props = {
 export function BarLihat({ href = '#', onClick, loading = false, sedia, nota, error, quota }: Props) {
   const setRemaining = quota?.setRemaining ?? KUOTA_PERCUMA.set
   const pdfRemaining = quota?.pdfRemaining ?? KUOTA_PERCUMA.pdf
-  const ariaKuota = quota
-    ? `Baki kuota: ${setRemaining} set, ${pdfRemaining} PDF`
-    : ARIA_KUOTA
+  const ariaKuota = quota?.unlimited
+    ? 'Mod ujian tempatan: tanpa had'
+    : quota
+      ? `Baki kuota: ${setRemaining} set, ${pdfRemaining} PDF`
+      : ARIA_KUOTA
   const tajukKuota = quota?.windowLabel
     ? `${ariaKuota} (${quota.windowLabel})`
     : quota
@@ -34,8 +37,8 @@ export function BarLihat({ href = '#', onClick, loading = false, sedia, nota, er
   const butangMati = !sedia || loading
 
   return (
-    <div className="sticky bottom-16 z-10 mt-auto -mx-4 flex flex-col gap-1 border-t bg-surface px-4 py-3">
-      <div className="flex items-center gap-3">
+    <div className="sticky bottom-16 z-10 mt-auto -mx-4 flex flex-col gap-1 border-t bg-surface px-4 py-3 md:bottom-0 md:-mx-6 md:px-6">
+      <div className="flex items-center gap-3 md:mx-auto md:w-full md:max-w-xl">
         {onClick ? (
           <button
             type="button"
@@ -61,9 +64,15 @@ export function BarLihat({ href = '#', onClick, loading = false, sedia, nota, er
           aria-label={ariaKuota}
           className="shrink-0 text-xs leading-tight text-muted tabular-nums"
         >
-          {`${setRemaining} set`}
-          <br />
-          {`${pdfRemaining} PDF`}
+          {quota?.unlimited ? (
+            'Tanpa had'
+          ) : (
+            <>
+              {`${setRemaining} set`}
+              <br />
+              {`${pdfRemaining} PDF`}
+            </>
+          )}
         </span>
       </div>
       {error && (

@@ -15,9 +15,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const onAkaun = pathname.startsWith('/akaun')
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-bg">
+    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-bg md:max-w-5xl">
       <header className="sticky top-0 z-20 border-b bg-surface">
-        <div className="flex h-14 items-center justify-between gap-3 px-4">
+        <div className="flex h-14 items-center justify-between gap-3 px-4 md:px-6">
           <Link
             href="/"
             className="flex min-h-11 items-center gap-2 rounded-lg"
@@ -34,6 +34,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="text-xs text-muted">SPM Matematik</span>
             </span>
           </Link>
+
+          <nav aria-label="Navigasi utama" className="hidden items-center gap-1 md:flex">
+            {TABS.map((tab) => {
+              const active = tab.match(pathname)
+              const Icon = tab.icon
+              return (
+                <Link
+                  key={tab.href}
+                  href={tab.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-semibold transition-colors duration-150',
+                    active ? 'bg-accent text-primary' : 'text-muted hover:bg-surface-2 hover:text-text',
+                  )}
+                >
+                  <Icon className="size-4" aria-hidden="true" />
+                  {tab.label}
+                </Link>
+              )
+            })}
+          </nav>
+
           <Link
             href="/akaun"
             aria-current={onAkaun ? 'page' : undefined}
@@ -48,11 +70,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="flex flex-1 flex-col px-4 pt-4 pb-24">{children}</main>
+      <main className="flex flex-1 flex-col px-4 pt-4 pb-24 md:px-6 md:pt-6 md:pb-10">{children}</main>
 
       <nav
         aria-label="Navigasi utama"
-        className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-md border-t bg-surface pb-[env(safe-area-inset-bottom)]"
+        className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-md border-t bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <ul className="flex gap-2 p-2">
           {TABS.map((tab) => {

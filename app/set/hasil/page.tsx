@@ -95,7 +95,7 @@ export default async function SetResultPage({ searchParams }: Props) {
         </div>
       )}
 
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-2 md:grid md:grid-cols-2 md:items-start">
         {items.map((item) => (
           <li key={item.id}>
             <QuestionCard

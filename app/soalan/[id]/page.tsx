@@ -82,7 +82,8 @@ export default async function QuestionPage({ params, searchParams }: Props) {
   const skemaUrl = buildR2Url(q.skemaKey)
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 md:grid md:grid-cols-[minmax(0,1fr)_20rem] md:items-start md:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="flex min-w-0 flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <Link
           href={backHref}
@@ -115,13 +116,15 @@ export default async function QuestionPage({ params, searchParams }: Props) {
           <ZoomableImage
             src={imejUrl}
             alt={`Soalan ${q.paparanKertas}${q.nomborSoalan ? ` #${q.nomborSoalan}` : ''}`}
-            className="mx-auto max-h-[65vh] w-full rounded object-contain"
+            className="mx-auto max-h-[65vh] w-full rounded object-contain md:max-h-none"
           />
         ) : (
           <QuestionImagePlaceholder className="mx-auto h-[40vh] max-h-[45vh] max-w-full rounded-lg" />
         )}
       </div>
+      </div>
 
+      <aside className="flex flex-col gap-3 md:sticky md:top-20">
       <section aria-label="Jawapan" className="flex flex-col gap-2 rounded-lg border bg-surface p-3">
         <div>
           <AnswerBadge jawapan={q.jawapanStatus} />
@@ -190,6 +193,7 @@ export default async function QuestionPage({ params, searchParams }: Props) {
           )}
         </dl>
       </section>
+      </aside>
     </div>
   )
 }

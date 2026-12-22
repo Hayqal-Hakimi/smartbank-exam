@@ -11,6 +11,7 @@ import { signInWithGoogle, signOutAction } from '@/app/akaun/actions'
 export type AccountClientProps = {
   authenticated: boolean
   googleConfigured: boolean
+  localTest?: boolean
   paymentQrPath: string
   paymentRecipient: string
   paymentHint: string
@@ -32,6 +33,7 @@ export type AccountClientProps = {
     setLimit: number
     pdfUsed: number
     pdfLimit: number
+    unlimited?: boolean
   }
   devices: Array<{
     id: string
@@ -65,6 +67,7 @@ export type AccountClientProps = {
 export function AkaunClient({
   authenticated,
   googleConfigured,
+  localTest = false,
   paymentQrPath,
   paymentRecipient,
   paymentHint,
@@ -145,7 +148,7 @@ export function AkaunClient({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 md:mx-auto md:w-full md:max-w-2xl">
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-xl font-semibold">{`Pelan: ${quota.policy.nama}`}</h1>
@@ -161,12 +164,19 @@ export function AkaunClient({
           <p className="text-xs text-muted">Belum log masuk. Log masuk untuk mula menjana set dan PDF.</p>
         )}
         <p className="text-sm text-muted tabular-nums">
-          {`Set ${quota.setUsed}/${quota.setLimit} · PDF ${quota.pdfUsed}/${quota.pdfLimit} (${quota.policy.windowLabel})`}
+          {quota.unlimited
+            ? 'Mod ujian tempatan — jana tanpa had'
+            : `Set ${quota.setUsed}/${quota.setLimit} · PDF ${quota.pdfUsed}/${quota.pdfLimit} (${quota.policy.windowLabel})`}
         </p>
       </div>
 
       <div className="flex flex-col gap-2">
-        {authenticated ? (
+        {localTest ? (
+          <div className="rounded-lg border border-dashed bg-surface p-3 text-xs text-muted">
+            Mod ujian tempatan aktif (localhost sahaja) — pengguna ujian tempatan digunakan, log masuk Google
+            tidak diperlukan dan kuota dikecualikan.
+          </div>
+        ) : authenticated ? (
           <form action={signOutAction}>
             <Button type="submit" variant="outline" className="w-full">
               <LogOut className="size-4" aria-hidden="true" />
@@ -191,8 +201,21 @@ export function AkaunClient({
         <SectionHeading>
           <span id="penggunaan">Penggunaan</span>
         </SectionHeading>
-        <Meter label="Set dijana" guna={quota.setUsed} had={quota.setLimit} />
-        <Meter label="PDF dijana" guna={quota.pdfUsed} had={quota.pdfLimit} nota={quota.policy.windowLabel} />
+        {quota.unlimited ? (
+          <p className="text-sm text-muted">
+            Kuota tidak dikuatkuasakan dalam mod ujian tempatan. Pelan RM10 membuka semua ciri untuk ujian.
+          </p>
+        ) : (
+          <>
+            <Meter label="Set dijana" guna={quota.setUsed} had={quota.setLimit} />
+            <Meter
+              label="PDF dijana"
+              guna={quota.pdfUsed}
+              had={quota.pdfLimit}
+              nota={quota.policy.windowLabel}
+            />
+          </>
+        )}
       </section>
 
       <section aria-labelledby="pelan" className="flex flex-col gap-3">

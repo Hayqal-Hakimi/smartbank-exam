@@ -13,6 +13,7 @@ export type QuotaSummary = {
   pdfRemaining: number
   windowStart: Date
   resetAt: Date | null
+  unlimited?: boolean
 }
 
 export class QuotaError extends Error {
@@ -27,6 +28,28 @@ export class QuotaError extends Error {
     super(message)
     this.code = code
     this.status = status
+  }
+}
+
+export function isLocalTestUser(email: string | null | undefined): boolean {
+  return Boolean(APP_CONFIG.localTest && email && email.toLowerCase() === APP_CONFIG.localTestEmail)
+}
+
+function localTestQuotaSummary(now: Date): QuotaSummary {
+  const policy = PLAN_POLICIES.RM10
+  const limit = APP_CONFIG.localTestLimit
+  return {
+    plan: 'RM10',
+    policy,
+    setUsed: 0,
+    setLimit: limit,
+    setRemaining: limit,
+    pdfUsed: 0,
+    pdfLimit: limit,
+    pdfRemaining: limit,
+    windowStart: getWindowStart(policy.windowHours, now),
+    resetAt: null,
+    unlimited: true,
   }
 }
 
@@ -96,11 +119,12 @@ export function getClientIp(headers: Headers): string | null {
 export async function getUserQuotaStatus(userId: string, now: Date = new Date()): Promise<QuotaSummary> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { plan: true, planExpiresAt: true },
+    select: { email: true, plan: true, planExpiresAt: true },
   })
   if (!user) {
     throw new QuotaError('UNAUTHORIZED', 'Akaun pengguna tidak dijumpai.', 401)
   }
+  if (isLocalTestUser(user.email)) return localTestQuotaSummary(now)
 
   const effectivePlan = getEffectivePlan(user.plan, user.planExpiresAt, now)
   const policy = PLAN_POLICIES[effectivePlan]
@@ -194,12 +218,23 @@ export async function consumeQuotaAndRun<T>(
 
   return prisma.$transaction(async (tx) => {
     const lockedUsers = await tx.$queryRawUnsafe<
-      Array<{ id: string; plan: PlanTier; planExpiresAt: Date | null }>
-    >(`SELECT id, plan, "planExpiresAt" FROM app.users WHERE id = $1 FOR UPDATE`, params.userId)
+      Array<{ id: string; email: string | null; plan: PlanTier; planExpiresAt: Date | null }>
+    >(
+      `SELECT id, email, plan, "planExpiresAt" FROM app.users WHERE id = $1 FOR UPDATE`,
+      params.userId,
+    )
 
     const user = lockedUsers[0]
     if (!user) {
       throw new QuotaError('UNAUTHORIZED', 'Sila log masuk terlebih dahulu.', 401)
+    }
+
+    const effectivePlan = getEffectivePlan(user.plan, user.planExpiresAt, now)
+    const localUnlimited = isLocalTestUser(user.email)
+
+    if (localUnlimited) {
+      const { result } = await fn(tx, effectivePlan)
+      return { result, quota: localTestQuotaSummary(now) }
     }
 
     await ensureDeviceAllowed(tx, {
@@ -210,7 +245,6 @@ export async function consumeQuotaAndRun<T>(
       now,
     })
 
-    const effectivePlan = getEffectivePlan(user.plan, user.planExpiresAt, now)
     const policy = PLAN_POLICIES[effectivePlan]
     const windowStart = getWindowStart(policy.windowHours, now)
 

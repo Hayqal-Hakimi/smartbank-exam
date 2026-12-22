@@ -38,6 +38,7 @@ export async function getInitialSkrin1Data() {
       setRemaining: number
       pdfRemaining: number
       windowLabel?: string
+      unlimited?: boolean
     } | null
   } = { authenticated: false }
 
@@ -51,6 +52,7 @@ export async function getInitialSkrin1Data() {
           setRemaining: q.setRemaining,
           pdfRemaining: q.pdfRemaining,
           windowLabel: q.policy.windowLabel,
+          unlimited: q.unlimited,
         },
       }
     }

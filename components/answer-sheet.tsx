@@ -32,7 +32,7 @@ export function AnswerSheet({ kertas, jenis, jawapan, jawapanHuruf, skemaUrl }: 
         onClick={(e) => {
           if (e.target === e.currentTarget) ref.current?.close()
         }}
-        className="fixed inset-x-0 top-auto bottom-0 m-0 mx-auto h-[80dvh] max-h-[80dvh] w-full max-w-md rounded-t-lg border bg-surface p-0 text-text backdrop:bg-text/40"
+        className="fixed inset-x-0 top-auto bottom-0 m-0 mx-auto h-[80dvh] max-h-[80dvh] w-full max-w-md rounded-t-lg border bg-surface p-0 text-text backdrop:bg-text/40 md:inset-0 md:m-auto md:h-[88dvh] md:max-h-[88dvh] md:max-w-3xl md:rounded-lg"
       >
         <div className="flex h-full flex-col">
           <div className="flex items-start justify-between gap-3 border-b p-4">

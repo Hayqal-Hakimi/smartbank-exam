@@ -11,6 +11,10 @@ export const APP_CONFIG = {
     .split(',')
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean),
+  /** Mod ujian tempatan: hanya aktif di luar production (next dev) dengan LOCAL_TEST_UNLIMITED=true. */
+  localTest: process.env.NODE_ENV !== 'production' && process.env.LOCAL_TEST_UNLIMITED === 'true',
+  localTestEmail: (process.env.LOCAL_TEST_EMAIL || 'ujian-tempatan@smartbank.local').toLowerCase(),
+  localTestLimit: Number(process.env.LOCAL_TEST_LIMIT || 1000000),
 } as const
 
 export type PlanPolicy = {

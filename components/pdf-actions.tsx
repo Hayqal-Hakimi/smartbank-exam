@@ -89,7 +89,7 @@ export function PdfActions({
   }
 
   return (
-    <div className="sticky bottom-16 z-10 -mx-4 flex flex-col gap-2 border-t bg-surface px-4 py-3">
+    <div className="sticky bottom-16 z-10 -mx-4 flex flex-col gap-2 border-t bg-surface px-4 py-3 md:bottom-0 md:-mx-6 md:px-6">
       {showSaveInput && !saved && (
         <div className="flex gap-2">
           <input

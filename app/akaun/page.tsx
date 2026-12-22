@@ -21,6 +21,7 @@ export default async function AkaunPage() {
       <AkaunClient
         authenticated={false}
         googleConfigured={isGoogleAuthConfigured}
+        localTest={APP_CONFIG.localTest}
         paymentQrPath={PAYMENT_INFO.qrImagePath}
         paymentRecipient={PAYMENT_INFO.recipientName}
         paymentHint={PAYMENT_INFO.accountHint}
@@ -71,6 +72,7 @@ export default async function AkaunPage() {
     <AkaunClient
       authenticated
       googleConfigured={isGoogleAuthConfigured}
+      localTest={APP_CONFIG.localTest}
       paymentQrPath={PAYMENT_INFO.qrImagePath}
       paymentRecipient={PAYMENT_INFO.recipientName}
       paymentHint={PAYMENT_INFO.accountHint}
@@ -92,6 +94,7 @@ export default async function AkaunPage() {
         setLimit: quota.setLimit,
         pdfUsed: quota.pdfUsed,
         pdfLimit: quota.pdfLimit,
+        unlimited: quota.unlimited,
       }}
       devices={devices.map((d) => ({
         ...d,

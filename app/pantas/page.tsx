@@ -80,7 +80,7 @@ export default async function PantasPage({ searchParams }: Props) {
         </div>
       )}
 
-      <ul className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-3 md:grid md:grid-cols-2 md:items-start">
         {items.map((item) => (
           <li key={item.id}>
             <QuestionCard

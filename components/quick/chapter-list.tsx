@@ -33,6 +33,7 @@ export type AccountData = {
     setRemaining: number
     pdfRemaining: number
     windowLabel?: string
+    unlimited?: boolean
     policy?: { windowLabel?: string }
   } | null
 }
@@ -116,6 +117,7 @@ export function ChapterList({ initialChapters, initialAccount }: Props) {
         setRemaining: account.quota.setRemaining,
         pdfRemaining: account.quota.pdfRemaining,
         windowLabel: account.quota.policy?.windowLabel ?? account.quota.windowLabel,
+        unlimited: account.quota.unlimited,
       }
     : null
 
@@ -166,28 +168,32 @@ export function ChapterList({ initialChapters, initialAccount }: Props) {
     <div className="flex flex-1 flex-col gap-4">
       <PageTitle title="Soalan Pantas" description="Pilih 2–3 bab, pilih jenis soalan, kemudian lihat soalan." />
 
-      <ChapterAccordion dipilih={dipilih} setDipilih={setDipilih} max={MAX_BAB} counts={chapters.counts} />
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_22rem] md:items-start">
+        <ChapterAccordion dipilih={dipilih} setDipilih={setDipilih} max={MAX_BAB} counts={chapters.counts} />
 
-      <FilterRm10
-        years={chapters.years}
-        states={chapters.states}
-        tahun={tahun}
-        negeri={negeri}
-        onTahunChange={setTahun}
-        onNegeriChange={setNegeri}
-        unlocked={Boolean(unlocked)}
-      />
+        <div className="flex flex-col gap-4">
+          <FilterRm10
+            years={chapters.years}
+            states={chapters.states}
+            tahun={tahun}
+            negeri={negeri}
+            onTahunChange={setTahun}
+            onNegeriChange={setNegeri}
+            unlocked={Boolean(unlocked)}
+          />
 
-      <JenisPicker
-        tajuk="Pilih jenis soalan"
-        opsyen={JENIS}
-        nilai={jenis}
-        onPilih={(v) => setJenis(v as JenisSoalan)}
-        disabled={!cukupBab}
-        nota={!cukupBab ? `Pilih ${MIN_BAB} bab dahulu` : undefined}
-      />
+          <JenisPicker
+            tajuk="Pilih jenis soalan"
+            opsyen={JENIS}
+            nilai={jenis}
+            onPilih={(v) => setJenis(v as JenisSoalan)}
+            disabled={!cukupBab}
+            nota={!cukupBab ? `Pilih ${MIN_BAB} bab dahulu` : undefined}
+          />
 
-      <TapisJawapan aktif={hanyaJawapan} onTukar={setHanyaJawapan} />
+          <TapisJawapan aktif={hanyaJawapan} onTukar={setHanyaJawapan} />
+        </div>
+      </div>
 
       <BarLihat
         onClick={jana}
