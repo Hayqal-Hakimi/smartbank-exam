@@ -3,6 +3,7 @@ import { computeQuotaSummary, getEffectivePlan } from '../lib/quota'
 import { buildR2Url } from '../lib/r2'
 import { searchChapterKeywords } from '../lib/kamus'
 import { isQuestionEligible, selectQuestionsForSet, type QuestionCandidate } from '../lib/set-generator'
+import { zumAwalLebarPenuh } from '../lib/imej-zum'
 
 const NOW = new Date('2026-12-22T12:00:00.000Z')
 const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3600 * 1000)
@@ -209,4 +210,12 @@ const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3600 * 1000)
   assert.equal(campurSet.jumlahMarkah, 100)
 }
 
-console.log('Semua ujian unit teras (12 kes tepi kuota, R2, kamus, bercampur, set-generator) LULUS!')
+// --- Zum awal paparan penuh: lebar penuh, tidak melebihi saiz asal imej ---
+{
+  assert.equal(zumAwalLebarPenuh(782, 390), 390 / 782)
+  assert.equal(zumAwalLebarPenuh(1200, 390), 390 / 1200)
+  assert.equal(zumAwalLebarPenuh(300, 390), 1)
+  assert.equal(zumAwalLebarPenuh(0, 390), 1)
+}
+
+console.log('Semua ujian unit teras (12 kes tepi kuota, R2, kamus, bercampur, set-generator, zum) LULUS!')
