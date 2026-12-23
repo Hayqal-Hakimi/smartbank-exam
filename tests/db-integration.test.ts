@@ -15,9 +15,9 @@ async function main() {
   })
 
   try {
-    // 1. Semak kiraan unit siap dalam app.questions = 4,495 dan public.unit kekal 5,555
+    // 1. Semak kiraan unit aktif dalam app.questions = 3,977 dan public.unit kekal 5,555
     const appCount = await prisma.question.count({ where: { aktif: true } })
-    assert.equal(appCount, 4495)
+    assert.equal(appCount, 3977)
     const [{ cnt: publicCount }] = await prisma.$queryRawUnsafe<Array<{ cnt: bigint }>>(
       'SELECT count(*) AS cnt FROM public.unit',
     )
@@ -41,8 +41,8 @@ async function main() {
     const r2Resp = await fetch(firstUrl!, { method: 'HEAD' })
     assert.equal(r2Resp.status, 200)
 
-    // 4. Uji kuota pelayan atomik (5 set dibenarkan, ke-6 ditolak dengan QUOTA_EXCEEDED)
-    for (let i = 1; i <= 5; i++) {
+    // 4. PERCUMA: 2 set, 3 Pantas, 3 PDF — kaunter berasingan dan had dicapai
+    for (let i = 1; i <= 2; i++) {
       await consumeQuotaAndRun(
         {
           userId: user.id,
@@ -54,7 +54,6 @@ async function main() {
         async () => ({ result: i, refId: `test-${i}` }),
       )
     }
-
     await assert.rejects(
       () =>
         consumeQuotaAndRun(
@@ -64,7 +63,32 @@ async function main() {
             deviceToken: 'dev-1',
             ipAddress: '203.0.113.10',
           },
-          async () => ({ result: 6 }),
+          async () => ({ result: 3 }),
+        ),
+      (err: unknown) => err instanceof QuotaError && err.code === 'QUOTA_EXCEEDED',
+    )
+
+    for (let i = 1; i <= 3; i++) {
+      await consumeQuotaAndRun(
+        {
+          userId: user.id,
+          action: 'PANTAS_GENERATED',
+          deviceToken: 'dev-1',
+          ipAddress: '203.0.113.10',
+        },
+        async () => ({ result: i }),
+      )
+    }
+    await assert.rejects(
+      () =>
+        consumeQuotaAndRun(
+          {
+            userId: user.id,
+            action: 'PANTAS_GENERATED',
+            deviceToken: 'dev-1',
+            ipAddress: '203.0.113.10',
+          },
+          async () => ({ result: 4 }),
         ),
       (err: unknown) => err instanceof QuotaError && err.code === 'QUOTA_EXCEEDED',
     )
@@ -95,18 +119,43 @@ async function main() {
       (err: unknown) => err instanceof QuotaError && err.code === 'DEVICE_CAP_REACHED',
     )
 
-    // 6. Uji naik taraf pelan RM10 membuka had ke 30 set/hari
+    // 6. Uji naik taraf ke MAX: 9 Pantas / 6 set / PDF tanpa had, reset 24 jam
+    const upgradedAt = new Date()
     await prisma.user.update({
       where: { id: user.id },
       data: {
-        plan: 'RM10',
-        planExpiresAt: new Date(Date.now() + 30 * 86400 * 1000),
+        plan: 'MAX',
+        planStartedAt: upgradedAt,
+        planExpiresAt: new Date(upgradedAt.getTime() + 30 * 86400 * 1000),
       },
     })
     const statusAfterUpgrade = await getUserQuotaStatus(user.id)
-    assert.equal(statusAfterUpgrade.plan, 'RM10')
-    assert.equal(statusAfterUpgrade.setLimit, 30)
-    assert.equal(statusAfterUpgrade.setRemaining, 25)
+    assert.equal(statusAfterUpgrade.plan, 'MAX')
+    assert.equal(statusAfterUpgrade.pantasLimit, 9)
+    assert.equal(statusAfterUpgrade.setLimit, 6)
+    assert.equal(statusAfterUpgrade.pdfLimit, null)
+    assert.equal(statusAfterUpgrade.pdfRemaining, null)
+    assert.equal(statusAfterUpgrade.setRemaining, 6)
+    assert.equal(
+      statusAfterUpgrade.resetAt?.getTime(),
+      upgradedAt.getTime() + 24 * 3600 * 1000,
+    )
+
+    // PDF tanpa had: 6 jana melebihi had lama PRO (5) tetap berjaya
+    for (let i = 1; i <= 6; i++) {
+      await consumeQuotaAndRun(
+        {
+          userId: user.id,
+          action: 'PDF_GENERATED',
+          deviceToken: 'dev-1',
+          ipAddress: '203.0.113.10',
+        },
+        async () => ({ result: i }),
+      )
+    }
+    const statusAfterPdf = await getUserQuotaStatus(user.id)
+    assert.equal(statusAfterPdf.pdfLimit, null)
+    assert.equal(statusAfterPdf.pdfUsed, 6)
 
     console.log('Semua ujian integrasi DB Neon + R2 + Kuota + Peranti LULUS!')
   } finally {

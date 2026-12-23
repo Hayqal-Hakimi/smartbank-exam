@@ -33,7 +33,7 @@ export default async function AdminPage() {
     <div className="flex flex-1 flex-col gap-4 md:mx-auto md:w-full md:max-w-3xl">
       <PageTitle
         title="Semakan Bayaran Manual"
-        description="Sahkan ID transaksi DuitNow / TNG pelajar untuk mengaktifkan pelan RM5 atau RM10."
+        description="Sahkan ID transaksi DuitNow / TNG pelajar untuk mengaktifkan pelan PRO atau MAX."
       />
       <AdminPaymentsClient
         initialItems={submissions.map((s) => ({

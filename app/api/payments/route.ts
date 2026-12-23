@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { handleApiError } from '@/lib/api-helpers'
 
 const paymentSchema = z.object({
-  plan: z.enum(['RM5', 'RM10']),
+  plan: z.enum(['PRO', 'MAX']),
   transactionRef: z.string().trim().min(4).max(80),
   nota: z.string().optional(),
 })

@@ -4,13 +4,12 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { PageTitle } from '@/components/shared'
 import { ChapterAccordion } from '@/components/chapter-accordion'
-import { FilterRm10 } from '@/components/filter-rm10'
 import { JenisPicker, type JenisOpsyen } from '@/components/jenis-picker'
 import { TapisJawapan } from '@/components/tapis-jawapan'
 import { BarLihat } from '@/components/bar-lihat'
 import { StepIndicator } from '@/components/set/step-indicator'
 
-const MIN_BAB = 2
+const MIN_BAB = 1
 const MAX_BAB = 3
 
 type JenisSoalan = 'campur' | 'objektif' | 'subjektif'
@@ -23,23 +22,22 @@ const JENIS: JenisOpsyen[] = [
 
 export type ChaptersData = {
   counts: Record<string, number>
-  years: number[]
-  states: string[]
 }
 
 export type AccountData = {
   authenticated: boolean
   quota?: {
     plan?: string
+    pantasRemaining: number
     setRemaining: number
-    pdfRemaining: number
+    pdfRemaining: number | null
     windowLabel?: string
     unlimited?: boolean
     policy?: { windowLabel?: string }
   } | null
 }
 
-const CHAPTERS_KOSONG: ChaptersData = { counts: {}, years: [], states: [] }
+const CHAPTERS_KOSONG: ChaptersData = { counts: {} }
 
 function normalizeChapters(raw: unknown): ChaptersData {
   if (!raw || typeof raw !== 'object') return CHAPTERS_KOSONG
@@ -61,12 +59,7 @@ function normalizeChapters(raw: unknown): ChaptersData {
     }
   }
 
-  const yearsRaw = o.years ?? o.tahun
-  const statesRaw = o.states ?? o.negeri
-  const years = Array.isArray(yearsRaw) ? yearsRaw.filter((y): y is number => typeof y === 'number') : []
-  const states = Array.isArray(statesRaw) ? statesRaw.filter((s): s is string => typeof s === 'string') : []
-
-  return { counts, years, states }
+  return { counts }
 }
 
 type Props = {
@@ -79,8 +72,6 @@ export function ChapterList({ initialChapters, initialAccount }: Props) {
   const [dipilih, setDipilih] = useState<string[]>([])
   const [jenis, setJenis] = useState<JenisSoalan | null>(null)
   const [hanyaJawapan, setHanyaJawapan] = useState(false)
-  const [tahun, setTahun] = useState<number | null>(null)
-  const [negeri, setNegeri] = useState<string | null>(null)
   const [chapters, setChapters] = useState<ChaptersData>(initialChapters ?? CHAPTERS_KOSONG)
   const [account, setAccount] = useState<AccountData | null>(initialAccount ?? null)
   const [loading, setLoading] = useState(false)
@@ -112,9 +103,9 @@ export function ChapterList({ initialChapters, initialAccount }: Props) {
     }
   }, [initialChapters, initialAccount])
 
-  const unlocked = account?.authenticated === true && account.quota?.plan === 'RM10'
   const quotaView = account?.authenticated && account.quota
     ? {
+        pantasRemaining: account.quota.pantasRemaining,
         setRemaining: account.quota.setRemaining,
         pdfRemaining: account.quota.pdfRemaining,
         windowLabel: account.quota.policy?.windowLabel ?? account.quota.windowLabel,
@@ -138,8 +129,6 @@ export function ChapterList({ initialChapters, initialAccount }: Props) {
           jenis,
           bab: dipilih,
           hanyaSkema: hanyaJawapan,
-          tahun: unlocked ? tahun : null,
-          negeri: unlocked ? negeri : null,
         }),
       })
       const data = await res.json().catch(() => null)
@@ -167,23 +156,13 @@ export function ChapterList({ initialChapters, initialAccount }: Props) {
 
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <PageTitle title="Soalan Pantas" description="Pilih 2–3 bab, pilih jenis soalan, kemudian lihat soalan." />
+      <PageTitle title="Soalan Pantas" description="Pilih 1–3 bab, pilih jenis soalan, kemudian lihat soalan." />
       <StepIndicator current={jenis ? 2 : 1} />
 
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_22rem] md:items-start">
         <ChapterAccordion dipilih={dipilih} setDipilih={setDipilih} max={MAX_BAB} counts={chapters.counts} />
 
         <div className="flex flex-col gap-4">
-          <FilterRm10
-            years={chapters.years}
-            states={chapters.states}
-            tahun={tahun}
-            negeri={negeri}
-            onTahunChange={setTahun}
-            onNegeriChange={setNegeri}
-            unlocked={Boolean(unlocked)}
-          />
-
           <JenisPicker
             tajuk="Pilih jenis soalan"
             opsyen={JENIS}
@@ -201,7 +180,7 @@ export function ChapterList({ initialChapters, initialAccount }: Props) {
         onClick={jana}
         loading={loading}
         sedia={sedia}
-        nota={cukupBab ? 'Pilih jenis soalan.' : `Pilih sekurang-kurangnya ${MIN_BAB} bab.`}
+        nota={cukupBab ? 'Pilih jenis soalan.' : 'Pilih sekurang-kurangnya 1 bab.'}
         error={ralat}
         quota={quotaView}
       />

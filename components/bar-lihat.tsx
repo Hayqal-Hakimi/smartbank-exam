@@ -4,8 +4,9 @@ import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 type Quota = {
+  pantasRemaining: number
   setRemaining: number
-  pdfRemaining: number
+  pdfRemaining: number | null
   windowLabel?: string
   unlimited?: boolean
 }
@@ -21,12 +22,13 @@ type Props = {
 }
 
 export function BarLihat({ href = '#', onClick, loading = false, sedia, nota, error, quota }: Props) {
+  const pantasRemaining = quota?.pantasRemaining ?? KUOTA_PERCUMA.pantas
   const setRemaining = quota?.setRemaining ?? KUOTA_PERCUMA.set
-  const pdfRemaining = quota?.pdfRemaining ?? KUOTA_PERCUMA.pdf
+  const pdfRemaining = quota?.pdfRemaining === undefined ? KUOTA_PERCUMA.pdf : quota.pdfRemaining
   const ariaKuota = quota?.unlimited
     ? 'Mod ujian tempatan: tanpa had'
     : quota
-      ? `Baki kuota: ${setRemaining} set, ${pdfRemaining} PDF`
+      ? `Baki kuota: ${pantasRemaining} Pantas, ${setRemaining} set, ${pdfRemaining === null ? 'PDF tanpa had' : `${pdfRemaining} PDF`}`
       : ARIA_KUOTA
   const tajukKuota = quota?.windowLabel
     ? `${ariaKuota} (${quota.windowLabel})`
@@ -68,9 +70,9 @@ export function BarLihat({ href = '#', onClick, loading = false, sedia, nota, er
             'Tanpa had'
           ) : (
             <>
-              {`${setRemaining} set`}
+              {`${pantasRemaining} Pantas · ${setRemaining} set`}
               <br />
-              {`${pdfRemaining} PDF`}
+              {pdfRemaining === null ? 'PDF tanpa had' : `${pdfRemaining} PDF`}
             </>
           )}
         </span>

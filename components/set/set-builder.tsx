@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation'
 import { SET_TYPES, type SetType } from '@/lib/sets'
 import { PageTitle } from '@/components/shared'
 import { ChapterAccordion } from '@/components/chapter-accordion'
-import { FilterRm10 } from '@/components/filter-rm10'
 import { JenisPicker } from '@/components/jenis-picker'
 import { TapisJawapan } from '@/components/tapis-jawapan'
 import { BarLihat } from '@/components/bar-lihat'
@@ -15,23 +14,22 @@ const MAX_BAB = 6
 
 type ChaptersData = {
   counts: Record<string, number>
-  years: number[]
-  states: string[]
 }
 
 type AccountData = {
   authenticated: boolean
   quota?: {
     plan?: string
+    pantasRemaining: number
     setRemaining: number
-    pdfRemaining: number
+    pdfRemaining: number | null
     windowLabel?: string
     unlimited?: boolean
     policy?: { windowLabel?: string }
   } | null
 }
 
-const CHAPTERS_KOSONG: ChaptersData = { counts: {}, years: [], states: [] }
+const CHAPTERS_KOSONG: ChaptersData = { counts: {} }
 
 function normalizeChapters(raw: unknown): ChaptersData {
   if (!raw || typeof raw !== 'object') return CHAPTERS_KOSONG
@@ -53,12 +51,7 @@ function normalizeChapters(raw: unknown): ChaptersData {
     }
   }
 
-  const yearsRaw = o.years ?? o.tahun
-  const statesRaw = o.states ?? o.negeri
-  const years = Array.isArray(yearsRaw) ? yearsRaw.filter((y): y is number => typeof y === 'number') : []
-  const states = Array.isArray(statesRaw) ? statesRaw.filter((s): s is string => typeof s === 'string') : []
-
-  return { counts, years, states }
+  return { counts }
 }
 
 type Props = {
@@ -71,8 +64,6 @@ export function SetBuilder({ initialChapters, initialAccount }: Props) {
   const [babDipilih, setBabDipilih] = useState<string[]>([])
   const [jenisSet, setJenisSet] = useState<SetType | null>(null)
   const [hanyaJawapan, setHanyaJawapan] = useState(false)
-  const [tahun, setTahun] = useState<number | null>(null)
-  const [negeri, setNegeri] = useState<string | null>(null)
   const [chapters, setChapters] = useState<ChaptersData>(initialChapters ?? CHAPTERS_KOSONG)
   const [account, setAccount] = useState<AccountData | null>(initialAccount ?? null)
   const [loading, setLoading] = useState(false)
@@ -104,9 +95,9 @@ export function SetBuilder({ initialChapters, initialAccount }: Props) {
     }
   }, [initialChapters, initialAccount])
 
-  const unlocked = account?.authenticated === true && account.quota?.plan === 'RM10'
   const quotaView = account?.authenticated && account.quota
     ? {
+        pantasRemaining: account.quota.pantasRemaining,
         setRemaining: account.quota.setRemaining,
         pdfRemaining: account.quota.pdfRemaining,
         windowLabel: account.quota.policy?.windowLabel ?? account.quota.windowLabel,
@@ -129,8 +120,6 @@ export function SetBuilder({ initialChapters, initialAccount }: Props) {
           jenis: jenisSet,
           bab: babDipilih,
           hanyaSkema: hanyaJawapan,
-          tahun: unlocked ? tahun : null,
-          negeri: unlocked ? negeri : null,
         }),
       })
       const data = await res.json().catch(() => null)
@@ -165,16 +154,6 @@ export function SetBuilder({ initialChapters, initialAccount }: Props) {
         <ChapterAccordion dipilih={babDipilih} setDipilih={setBabDipilih} max={MAX_BAB} counts={chapters.counts} />
 
         <div className="flex flex-col gap-4">
-          <FilterRm10
-            years={chapters.years}
-            states={chapters.states}
-            tahun={tahun}
-            negeri={negeri}
-            onTahunChange={setTahun}
-            onNegeriChange={setNegeri}
-            unlocked={Boolean(unlocked)}
-          />
-
           <JenisPicker
             tajuk="Pilih jenis set"
             opsyen={SET_TYPES}

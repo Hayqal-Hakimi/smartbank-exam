@@ -42,7 +42,9 @@ export function PdfActions({
       }
       await generateBrowserPdfs(payload)
       setStatusMsg(
-        `2 fail PDF (Soalan & Skema) dimuat turun. Baki PDF: ${data.quota.pdfRemaining}/${data.quota.pdfLimit}.`,
+        data.quota.pdfLimit === null
+          ? '2 fail PDF (Soalan & Skema) dimuat turun. PDF tanpa had.'
+          : `2 fail PDF (Soalan & Skema) dimuat turun. Baki PDF: ${data.quota.pdfRemaining}/${data.quota.pdfLimit}.`,
       )
     } catch {
       setErrorMsg('Ralat menjana fail PDF dalam pelayar.')
@@ -53,7 +55,7 @@ export function PdfActions({
 
   async function handleSaveSet() {
     if (!canSaveSet) {
-      setErrorMsg('Simpan set hanya untuk pelan RM10.')
+      setErrorMsg('Simpan set hanya untuk pelan MAX.')
       return
     }
     if (!showSaveInput) {
@@ -126,7 +128,7 @@ export function PdfActions({
 
       {showSaveSet && !canSaveSet && (
         <div className="flex items-center justify-end">
-          <LockNote>RM10</LockNote>
+          <LockNote>MAX sahaja</LockNote>
         </div>
       )}
 

@@ -5,23 +5,26 @@ import { prisma } from '@/lib/prisma'
 export type QuotaSummary = {
   plan: PlanTier
   policy: PlanPolicy
+  pantasUsed: number
+  pantasLimit: number
+  pantasRemaining: number
   setUsed: number
   setLimit: number
   setRemaining: number
   pdfUsed: number
-  pdfLimit: number
-  pdfRemaining: number
+  pdfLimit: number | null
+  pdfRemaining: number | null
   windowStart: Date
   resetAt: Date | null
   unlimited?: boolean
 }
 
 export class QuotaError extends Error {
-  code: 'QUOTA_EXCEEDED' | 'DEVICE_CAP_REACHED' | 'UNAUTHORIZED' | 'PLAN_REQUIRED'
+  code: 'QUOTA_EXCEEDED' | 'DEVICE_CAP_REACHED' | 'UNAUTHORIZED'
   status: number
 
   constructor(
-    code: 'QUOTA_EXCEEDED' | 'DEVICE_CAP_REACHED' | 'UNAUTHORIZED' | 'PLAN_REQUIRED',
+    code: 'QUOTA_EXCEEDED' | 'DEVICE_CAP_REACHED' | 'UNAUTHORIZED',
     message: string,
     status = 429,
   ) {
@@ -36,18 +39,21 @@ export function isLocalTestUser(email: string | null | undefined): boolean {
 }
 
 function localTestQuotaSummary(now: Date): QuotaSummary {
-  const policy = PLAN_POLICIES.RM10
+  const policy = PLAN_POLICIES.MAX
   const limit = APP_CONFIG.localTestLimit
   return {
-    plan: 'RM10',
+    plan: 'MAX',
     policy,
+    pantasUsed: 0,
+    pantasLimit: limit,
+    pantasRemaining: limit,
     setUsed: 0,
     setLimit: limit,
     setRemaining: limit,
     pdfUsed: 0,
     pdfLimit: limit,
     pdfRemaining: limit,
-    windowStart: getWindowStart(policy.windowHours, now),
+    windowStart: now,
     resetAt: null,
     unlimited: true,
   }
@@ -65,52 +71,98 @@ export function getEffectivePlan(
   return plan
 }
 
-export function getWindowStart(windowHours: number, now: Date = new Date()): Date {
-  return new Date(now.getTime() - windowHours * 3600 * 1000)
+/**
+ * Tetingkap reset tetap bermula pada tarikh pelan dibeli (pelan berbayar)
+ * atau tarikh akaun dicipta (PERCUMA), bukan tetingkap bergerak.
+ */
+export function getQuotaAnchor(params: {
+  effectivePlan: PlanTier
+  planStartedAt?: Date | null
+  planExpiresAt?: Date | null
+  accountCreatedAt?: Date | null
+  now?: Date
+}): Date {
+  if (params.effectivePlan !== 'PERCUMA') {
+    if (params.planStartedAt) return params.planStartedAt
+    if (params.planExpiresAt) {
+      return new Date(
+        params.planExpiresAt.getTime() - APP_CONFIG.paidPlanDurationDays * 86400 * 1000,
+      )
+    }
+    return params.now ?? new Date()
+  }
+  return params.accountCreatedAt ?? params.now ?? new Date()
+}
+
+export function getQuotaWindow(
+  policy: PlanPolicy,
+  anchorAt: Date,
+  now: Date = new Date(),
+): { windowStart: Date; resetAt: Date } {
+  const periodMs = policy.resetHours * 3600 * 1000
+  const elapsed = Math.max(0, now.getTime() - anchorAt.getTime())
+  const index = Math.floor(elapsed / periodMs)
+  const windowStart = new Date(anchorAt.getTime() + index * periodMs)
+  return {
+    windowStart,
+    resetAt: new Date(windowStart.getTime() + periodMs),
+  }
 }
 
 export function computeQuotaSummary(params: {
   plan: PlanTier
   planExpiresAt?: Date | null
+  planStartedAt?: Date | null
+  accountCreatedAt?: Date | null
+  anchorAt?: Date | null
   events: Array<{ action: UsageAction; createdAt: Date }>
-  now?: Date
+  now: Date
 }): QuotaSummary {
-  const now = params.now ?? new Date()
+  const now = params.now
   const effectivePlan = getEffectivePlan(params.plan, params.planExpiresAt, now)
   const policy = PLAN_POLICIES[effectivePlan]
-  const windowStart = getWindowStart(policy.windowHours, now)
+  const anchorAt =
+    params.anchorAt ??
+    getQuotaAnchor({
+      effectivePlan,
+      planStartedAt: params.planStartedAt,
+      planExpiresAt: params.planExpiresAt,
+      accountCreatedAt: params.accountCreatedAt,
+      now,
+    })
+  const { windowStart, resetAt } = getQuotaWindow(policy, anchorAt, now)
 
   const activeEvents = params.events.filter(
     (e) => e.createdAt.getTime() >= windowStart.getTime() && e.createdAt.getTime() <= now.getTime(),
   )
 
+  const pantasEvents = activeEvents.filter((e) => e.action === 'PANTAS_GENERATED')
   const setEvents = activeEvents.filter((e) => e.action === 'SET_GENERATED')
   const pdfEvents = activeEvents.filter((e) => e.action === 'PDF_GENERATED')
-
-  const oldestEvent = activeEvents.reduce<Date | null>(
-    (min, e) => (!min || e.createdAt < min ? e.createdAt : min),
-    null,
-  )
 
   return {
     plan: effectivePlan,
     policy,
+    pantasUsed: pantasEvents.length,
+    pantasLimit: policy.pantasLimit,
+    pantasRemaining: Math.max(0, policy.pantasLimit - pantasEvents.length),
     setUsed: setEvents.length,
     setLimit: policy.setLimit,
     setRemaining: Math.max(0, policy.setLimit - setEvents.length),
     pdfUsed: pdfEvents.length,
     pdfLimit: policy.pdfLimit,
-    pdfRemaining: Math.max(0, policy.pdfLimit - pdfEvents.length),
+    pdfRemaining:
+      policy.pdfLimit === null ? null : Math.max(0, policy.pdfLimit - pdfEvents.length),
     windowStart,
-    resetAt: oldestEvent ? new Date(oldestEvent.getTime() + policy.windowHours * 3600 * 1000) : null,
+    resetAt,
   }
 }
 
 export function getClientIp(headers: Headers): string | null {
   const forwarded = headers.get('x-forwarded-for')
   if (forwarded) {
-    const first = forwarded.split(',')[0]?.trim()
-    if (first) return first.slice(0, 64)
+    const ip = forwarded.split(',')[0]?.trim()
+    if (ip) return ip.slice(0, 64)
   }
   const realIp = headers.get('x-real-ip')?.trim()
   return realIp ? realIp.slice(0, 64) : null
@@ -119,7 +171,13 @@ export function getClientIp(headers: Headers): string | null {
 export async function getUserQuotaStatus(userId: string, now: Date = new Date()): Promise<QuotaSummary> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { email: true, plan: true, planExpiresAt: true },
+    select: {
+      email: true,
+      plan: true,
+      planStartedAt: true,
+      planExpiresAt: true,
+      createdAt: true,
+    },
   })
   if (!user) {
     throw new QuotaError('UNAUTHORIZED', 'Akaun pengguna tidak dijumpai.', 401)
@@ -128,7 +186,14 @@ export async function getUserQuotaStatus(userId: string, now: Date = new Date())
 
   const effectivePlan = getEffectivePlan(user.plan, user.planExpiresAt, now)
   const policy = PLAN_POLICIES[effectivePlan]
-  const windowStart = getWindowStart(policy.windowHours, now)
+  const anchorAt = getQuotaAnchor({
+    effectivePlan,
+    planStartedAt: user.planStartedAt,
+    planExpiresAt: user.planExpiresAt,
+    accountCreatedAt: user.createdAt,
+    now,
+  })
+  const { windowStart } = getQuotaWindow(policy, anchorAt, now)
 
   const events = await prisma.usageEvent.findMany({
     where: {
@@ -141,7 +206,9 @@ export async function getUserQuotaStatus(userId: string, now: Date = new Date())
 
   return computeQuotaSummary({
     plan: user.plan,
+    planStartedAt: user.planStartedAt,
     planExpiresAt: user.planExpiresAt,
+    accountCreatedAt: user.createdAt,
     events,
     now,
   })
@@ -218,9 +285,16 @@ export async function consumeQuotaAndRun<T>(
 
   return prisma.$transaction(async (tx) => {
     const lockedUsers = await tx.$queryRawUnsafe<
-      Array<{ id: string; email: string | null; plan: PlanTier; planExpiresAt: Date | null }>
+      Array<{
+        id: string
+        email: string | null
+        plan: PlanTier
+        planStartedAt: Date | null
+        planExpiresAt: Date | null
+        createdAt: Date
+      }>
     >(
-      `SELECT id, email, plan, "planExpiresAt" FROM app.users WHERE id = $1 FOR UPDATE`,
+      `SELECT id, email, plan, "planStartedAt", "planExpiresAt", "createdAt" FROM app.users WHERE id = $1 FOR UPDATE`,
       params.userId,
     )
 
@@ -246,7 +320,14 @@ export async function consumeQuotaAndRun<T>(
     })
 
     const policy = PLAN_POLICIES[effectivePlan]
-    const windowStart = getWindowStart(policy.windowHours, now)
+    const anchorAt = getQuotaAnchor({
+      effectivePlan,
+      planStartedAt: user.planStartedAt,
+      planExpiresAt: user.planExpiresAt,
+      accountCreatedAt: user.createdAt,
+      now,
+    })
+    const { windowStart } = getQuotaWindow(policy, anchorAt, now)
 
     const events = await tx.usageEvent.findMany({
       where: {
@@ -258,10 +339,20 @@ export async function consumeQuotaAndRun<T>(
 
     const summaryBefore = computeQuotaSummary({
       plan: user.plan,
+      planStartedAt: user.planStartedAt,
       planExpiresAt: user.planExpiresAt,
+      accountCreatedAt: user.createdAt,
       events,
       now,
     })
+
+    if (params.action === 'PANTAS_GENERATED' && summaryBefore.pantasRemaining <= 0) {
+      throw new QuotaError(
+        'QUOTA_EXCEEDED',
+        `Had Soalan Pantas (${summaryBefore.pantasLimit} / ${policy.windowLabel}) telah habis. Naik taraf pelan di halaman Akaun.`,
+        429,
+      )
+    }
 
     if (params.action === 'SET_GENERATED' && summaryBefore.setRemaining <= 0) {
       throw new QuotaError(
@@ -271,7 +362,11 @@ export async function consumeQuotaAndRun<T>(
       )
     }
 
-    if (params.action === 'PDF_GENERATED' && summaryBefore.pdfRemaining <= 0) {
+    if (
+      params.action === 'PDF_GENERATED' &&
+      summaryBefore.pdfRemaining !== null &&
+      summaryBefore.pdfRemaining <= 0
+    ) {
       throw new QuotaError(
         'QUOTA_EXCEEDED',
         `Had jana PDF (${summaryBefore.pdfLimit} PDF / ${policy.windowLabel}) telah habis. Naik taraf pelan di halaman Akaun.`,
@@ -296,7 +391,9 @@ export async function consumeQuotaAndRun<T>(
 
     const summaryAfter = computeQuotaSummary({
       plan: user.plan,
+      planStartedAt: user.planStartedAt,
       planExpiresAt: user.planExpiresAt,
+      accountCreatedAt: user.createdAt,
       events: [...events, createdEvent],
       now,
     })

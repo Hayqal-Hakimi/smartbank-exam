@@ -9,8 +9,8 @@ export const metadata: Metadata = { title: 'Akaun — SmartBank Study' }
 
 const PLANS = [
   { id: 'PERCUMA' as const, nama: 'Percuma', harga: 'RM0', ciri: PLAN_POLICIES.PERCUMA.features },
-  { id: 'RM5' as const, nama: 'RM5', harga: 'RM5', ciri: PLAN_POLICIES.RM5.features },
-  { id: 'RM10' as const, nama: 'RM10', harga: 'RM10', ciri: PLAN_POLICIES.RM10.features },
+  { id: 'PRO' as const, nama: 'PRO', harga: 'RM5', ciri: PLAN_POLICIES.PRO.features },
+  { id: 'MAX' as const, nama: 'MAX', harga: 'RM8', ciri: PLAN_POLICIES.MAX.features },
 ]
 
 export default async function AkaunPage() {
@@ -34,6 +34,8 @@ export default async function AkaunPage() {
             windowLabel: PLAN_POLICIES.PERCUMA.windowLabel,
             allowSaveSet: false,
           },
+          pantasUsed: 0,
+          pantasLimit: PLAN_POLICIES.PERCUMA.pantasLimit,
           setUsed: 0,
           setLimit: PLAN_POLICIES.PERCUMA.setLimit,
           pdfUsed: 0,
@@ -90,6 +92,8 @@ export default async function AkaunPage() {
           windowLabel: quota.policy.windowLabel,
           allowSaveSet: quota.policy.allowSaveSet,
         },
+        pantasUsed: quota.pantasUsed,
+        pantasLimit: quota.pantasLimit,
         setUsed: quota.setUsed,
         setLimit: quota.setLimit,
         pdfUsed: quota.pdfUsed,

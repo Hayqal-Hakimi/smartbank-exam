@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 
 type PaymentItem = {
   id: string
-  plan: 'PERCUMA' | 'RM5' | 'RM10'
+  plan: 'PERCUMA' | 'PRO' | 'MAX'
   amountSen: number
   transactionRef: string
   nota: string | null

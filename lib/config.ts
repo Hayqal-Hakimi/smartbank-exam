@@ -22,14 +22,32 @@ export type PlanPolicy = {
   nama: string
   hargaLabel: string
   amountSen: number
+  pantasLimit: number
   setLimit: number
-  pdfLimit: number
-  windowHours: number
+  pdfLimit: number | null
+  resetHours: number
   windowLabel: string
-  allowYearFilter: boolean
-  allowStateFilter: boolean
   allowSaveSet: boolean
   features: string[]
+}
+
+const FREE_PANTAS = Number(process.env.FREE_PANTAS_LIMIT || 3)
+const FREE_SET = Number(process.env.FREE_SET_LIMIT || 2)
+const FREE_PDF = Number(process.env.FREE_PDF_LIMIT || 3)
+const FREE_RESET_HOURS = Number(process.env.FREE_RESET_HOURS || 120)
+
+const PRO_PANTAS = Number(process.env.PRO_PANTAS_LIMIT || 6)
+const PRO_SET = Number(process.env.PRO_SET_LIMIT || 4)
+const PRO_PDF = Number(process.env.PRO_PDF_LIMIT || 5)
+const PRO_RESET_HOURS = Number(process.env.PRO_RESET_HOURS || 48)
+
+const MAX_PANTAS = Number(process.env.MAX_PANTAS_LIMIT || 9)
+const MAX_SET = Number(process.env.MAX_SET_LIMIT || 6)
+const MAX_RESET_HOURS = Number(process.env.MAX_RESET_HOURS || 24)
+
+function resetLabel(hours: number): string {
+  if (hours >= 24 && hours % 24 === 0 && hours !== 24) return `${hours / 24} hari`
+  return `${hours} jam`
 }
 
 export const PLAN_POLICIES: Record<PlanTier, PlanPolicy> = {
@@ -38,42 +56,52 @@ export const PLAN_POLICIES: Record<PlanTier, PlanPolicy> = {
     nama: 'Percuma',
     hargaLabel: 'RM0',
     amountSen: 0,
-    setLimit: Number(process.env.FREE_SET_LIMIT || 5),
-    pdfLimit: Number(process.env.FREE_PDF_LIMIT || 3),
-    windowHours: Number(process.env.FREE_WINDOW_HOURS || 96),
-    windowLabel: '4 hari (tetingkap bergerak)',
-    allowYearFilter: false,
-    allowStateFilter: false,
+    pantasLimit: FREE_PANTAS,
+    setLimit: FREE_SET,
+    pdfLimit: FREE_PDF,
+    resetHours: FREE_RESET_HOURS,
+    windowLabel: `reset setiap ${resetLabel(FREE_RESET_HOURS)}`,
     allowSaveSet: false,
-    features: ['5 set / 4 hari', '3 PDF / 4 hari', 'Tetingkap bergerak 4 hari'],
+    features: [
+      `${FREE_PANTAS} Soalan Pantas / ${resetLabel(FREE_RESET_HOURS)}`,
+      `${FREE_SET} Set Soalan / ${resetLabel(FREE_RESET_HOURS)}`,
+      `${FREE_PDF} PDF / ${resetLabel(FREE_RESET_HOURS)}`,
+    ],
   },
-  RM5: {
-    id: 'RM5',
-    nama: 'RM5',
+  PRO: {
+    id: 'PRO',
+    nama: 'PRO',
     hargaLabel: 'RM5 / bulan',
     amountSen: 500,
-    setLimit: Number(process.env.RM5_SET_LIMIT || 10),
-    pdfLimit: Number(process.env.RM5_PDF_LIMIT || 30),
-    windowHours: Number(process.env.PAID_WINDOW_HOURS || 24),
-    windowLabel: '24 jam (tetingkap bergerak)',
-    allowYearFilter: false,
-    allowStateFilter: false,
+    pantasLimit: PRO_PANTAS,
+    setLimit: PRO_SET,
+    pdfLimit: PRO_PDF,
+    resetHours: PRO_RESET_HOURS,
+    windowLabel: `reset setiap ${resetLabel(PRO_RESET_HOURS)}`,
     allowSaveSet: false,
-    features: ['10 set / hari', '30 PDF / hari'],
+    features: [
+      `${PRO_PANTAS} Soalan Pantas / ${resetLabel(PRO_RESET_HOURS)}`,
+      `${PRO_SET} Set Soalan / ${resetLabel(PRO_RESET_HOURS)}`,
+      `${PRO_PDF} PDF / ${resetLabel(PRO_RESET_HOURS)}`,
+    ],
   },
-  RM10: {
-    id: 'RM10',
-    nama: 'RM10',
-    hargaLabel: 'RM10 / bulan',
-    amountSen: 1000,
-    setLimit: Number(process.env.RM10_SET_LIMIT || 30),
-    pdfLimit: Number(process.env.RM10_PDF_LIMIT || 60),
-    windowHours: Number(process.env.PAID_WINDOW_HOURS || 24),
-    windowLabel: '24 jam (tetingkap bergerak)',
-    allowYearFilter: true,
-    allowStateFilter: true,
+  MAX: {
+    id: 'MAX',
+    nama: 'MAX',
+    hargaLabel: 'RM8 / bulan',
+    amountSen: 800,
+    pantasLimit: MAX_PANTAS,
+    setLimit: MAX_SET,
+    pdfLimit: null,
+    resetHours: MAX_RESET_HOURS,
+    windowLabel: `reset setiap ${resetLabel(MAX_RESET_HOURS)}`,
     allowSaveSet: true,
-    features: ['30 set / hari', '60 PDF / hari', 'Tapis tahun', 'Tapis negeri', 'Simpan set'],
+    features: [
+      `${MAX_PANTAS} Soalan Pantas / ${resetLabel(MAX_RESET_HOURS)}`,
+      `${MAX_SET} Set Soalan / ${resetLabel(MAX_RESET_HOURS)}`,
+      'PDF tanpa had',
+      'Simpan set',
+    ],
   },
 }
 

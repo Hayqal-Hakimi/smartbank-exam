@@ -45,7 +45,7 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
       if (parsed.decision === 'APPROVE') {
         const user = await tx.user.findUnique({
           where: { id: payment.userId },
-          select: { plan: true, planExpiresAt: true },
+          select: { plan: true, planStartedAt: true, planExpiresAt: true },
         })
         if (!user) {
           return { status: 404 as const, body: { error: 'Pengguna tidak ditemui.' } }
@@ -59,6 +59,10 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
         const planExpiresAt = new Date(
           baseTime + APP_CONFIG.paidPlanDurationDays * 86400 * 1000,
         )
+        const planStartedAt = samePlanActive
+          ? (user.planStartedAt ??
+            new Date(user.planExpiresAt!.getTime() - APP_CONFIG.paidPlanDurationDays * 86400 * 1000))
+          : now
 
         const updated = await tx.paymentSubmission.update({
           where: { id },
@@ -71,7 +75,7 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
         })
         await tx.user.update({
           where: { id: payment.userId },
-          data: { plan: payment.plan, planExpiresAt },
+          data: { plan: payment.plan, planStartedAt, planExpiresAt },
         })
 
         return { status: 200 as const, body: { ok: true, payment: updated } }

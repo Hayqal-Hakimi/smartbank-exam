@@ -71,7 +71,7 @@ export async function auth(): Promise<Session | null> {
       email: APP_CONFIG.localTestEmail,
       name: 'Ujian Tempatan',
       emailVerified: new Date(),
-      plan: 'RM10',
+      plan: 'MAX',
       role: 'ADMIN',
     },
     select: {

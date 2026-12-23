@@ -10,8 +10,8 @@ datasource db {
 
 enum PlanTier {
   PERCUMA
-  RM5
-  RM10
+  PRO
+  MAX
 }
 
 enum UserRole {
@@ -47,6 +47,7 @@ enum SetKind {
 }
 
 enum UsageAction {
+  PANTAS_GENERATED
   SET_GENERATED
   PDF_GENERATED
 }
@@ -64,6 +65,7 @@ model User {
   emailVerified DateTime?
   image         String?
   plan          PlanTier  @default(PERCUMA)
+  planStartedAt DateTime?
   planExpiresAt DateTime?
   role          UserRole  @default(USER)
   createdAt     DateTime  @default(now())

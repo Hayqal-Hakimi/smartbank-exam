@@ -5,23 +5,11 @@ import { handleApiError } from '@/lib/api-helpers'
 
 export async function GET() {
   try {
-    const [grouped, tahunRows, negeriRows] = await Promise.all([
-      prisma.question.groupBy({
-        by: ['babUtama'],
-        where: { aktif: true },
-        _count: { _all: true },
-      }),
-      prisma.question.groupBy({
-        by: ['tahun'],
-        where: { aktif: true, tahun: { not: null } },
-        orderBy: { tahun: 'asc' },
-      }),
-      prisma.question.groupBy({
-        by: ['negeri'],
-        where: { aktif: true, negeri: { not: null } },
-        orderBy: { negeri: 'asc' },
-      }),
-    ])
+    const grouped = await prisma.question.groupBy({
+      by: ['babUtama'],
+      where: { aktif: true },
+      _count: { _all: true },
+    })
 
     const counts: Record<string, number> = Object.fromEntries(
       CHAPTERS.map((chapter) => [chapter.kod, 0]),
@@ -32,14 +20,7 @@ export async function GET() {
       }
     }
 
-    const tahun = tahunRows
-      .map((row) => row.tahun)
-      .filter((value): value is number => value !== null)
-    const negeri = negeriRows
-      .map((row) => row.negeri)
-      .filter((value): value is string => value !== null)
-
-    return NextResponse.json({ counts, tahun, negeri })
+    return NextResponse.json({ counts })
   } catch (err) {
     return handleApiError(err)
   }

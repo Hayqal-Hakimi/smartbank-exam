@@ -4,21 +4,11 @@ import { prisma } from '@/lib/prisma'
 import { getUserQuotaStatus } from '@/lib/quota'
 
 export async function getInitialSkrin1Data() {
-  const [grouped, tahunRows, negeriRows, session] = await Promise.all([
+  const [grouped, session] = await Promise.all([
     prisma.question.groupBy({
       by: ['babUtama'],
       where: { aktif: true },
       _count: { _all: true },
-    }),
-    prisma.question.groupBy({
-      by: ['tahun'],
-      where: { aktif: true, tahun: { not: null } },
-      orderBy: { tahun: 'asc' },
-    }),
-    prisma.question.groupBy({
-      by: ['negeri'],
-      where: { aktif: true, negeri: { not: null } },
-      orderBy: { negeri: 'asc' },
     }),
     auth(),
   ])
@@ -28,15 +18,13 @@ export async function getInitialSkrin1Data() {
     if (row.babUtama in counts) counts[row.babUtama] = row._count._all
   }
 
-  const years = tahunRows.map((r) => r.tahun).filter((v): v is number => v !== null)
-  const states = negeriRows.map((r) => r.negeri).filter((v): v is string => v !== null)
-
   let initialAccount: {
     authenticated: boolean
     quota?: {
       plan?: string
+      pantasRemaining: number
       setRemaining: number
-      pdfRemaining: number
+      pdfRemaining: number | null
       windowLabel?: string
       unlimited?: boolean
     } | null
@@ -49,6 +37,7 @@ export async function getInitialSkrin1Data() {
         authenticated: true,
         quota: {
           plan: q.plan,
+          pantasRemaining: q.pantasRemaining,
           setRemaining: q.setRemaining,
           pdfRemaining: q.pdfRemaining,
           windowLabel: q.policy.windowLabel,
@@ -59,7 +48,7 @@ export async function getInitialSkrin1Data() {
   }
 
   return {
-    initialChapters: { counts, years, states },
+    initialChapters: { counts },
     initialAccount,
   }
 }

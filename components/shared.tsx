@@ -95,7 +95,7 @@ export function DemoNote({ children = 'demo sahaja', className }: { children?: R
   )
 }
 
-export function LockNote({ children = 'RM10 sahaja', className }: { children?: React.ReactNode; className?: string }) {
+export function LockNote({ children = 'MAX sahaja', className }: { children?: React.ReactNode; className?: string }) {
   return (
     <p className={cn('flex items-center gap-1 text-xs font-semibold text-muted', className)}>
       <Lock className="size-3" aria-hidden="true" />

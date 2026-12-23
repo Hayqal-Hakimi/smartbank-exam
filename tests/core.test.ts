@@ -5,133 +5,178 @@ import { searchChapterKeywords } from '../lib/kamus'
 import { isQuestionEligible, selectQuestionsForSet, type QuestionCandidate } from '../lib/set-generator'
 import { zumAwalLebarPenuh } from '../lib/imej-zum'
 
-const NOW = new Date('2026-12-22T12:00:00.000Z')
+const NOW = new Date('2026-12-23T12:00:00.000Z')
 const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3600 * 1000)
+const hoursAhead = (h: number) => new Date(NOW.getTime() + h * 3600 * 1000)
 
-// --- 12 Kes Tepi Kuota Tetingkap Bergerak ---
+// --- Kuota: 3 kaunter, had 3 pelan, reset tetap ---
 {
-  // 1. Akaun baharu percuma: 0 acara -> baki penuh 5 set, 3 PDF
-  const s1 = computeQuotaSummary({ plan: 'PERCUMA', events: [], now: NOW })
-  assert.equal(s1.setRemaining, 5)
+  // 1. Akaun baharu PERCUMA: pantas 3, set 2, PDF 3, reset 5 hari dari tarikh akaun
+  const created = new Date(NOW.getTime() - 1000)
+  const s1 = computeQuotaSummary({
+    plan: 'PERCUMA',
+    accountCreatedAt: created,
+    events: [],
+    now: NOW,
+  })
+  assert.equal(s1.pantasLimit, 3)
+  assert.equal(s1.pantasRemaining, 3)
+  assert.equal(s1.setLimit, 2)
+  assert.equal(s1.setRemaining, 2)
+  assert.equal(s1.pdfLimit, 3)
   assert.equal(s1.pdfRemaining, 3)
-  assert.equal(s1.resetAt, null)
+  assert.equal(s1.resetAt?.getTime(), created.getTime() + 120 * 3600 * 1000)
 
-  // 2. 5 set dalam 95 jam terakhir -> baki 0
+  // 2. Had PRO 6 pantas / 4 set / 5 PDF, reset 48 jam
+  const proStart = hoursAgo(1)
   const s2 = computeQuotaSummary({
-    plan: 'PERCUMA',
-    events: Array.from({ length: 5 }, (_, i) => ({ action: 'SET_GENERATED' as const, createdAt: hoursAgo(i * 10 + 1) })),
+    plan: 'PRO',
+    planStartedAt: proStart,
+    planExpiresAt: hoursAhead(24 * 30),
+    events: [
+      ...Array.from({ length: 6 }, () => ({ action: 'PANTAS_GENERATED' as const, createdAt: hoursAgo(0.5) })),
+      ...Array.from({ length: 4 }, () => ({ action: 'SET_GENERATED' as const, createdAt: hoursAgo(0.5) })),
+      ...Array.from({ length: 5 }, () => ({ action: 'PDF_GENERATED' as const, createdAt: hoursAgo(0.5) })),
+    ],
     now: NOW,
   })
-  assert.equal(s2.setUsed, 5)
+  assert.equal(s2.plan, 'PRO')
+  assert.equal(s2.pantasUsed, 6)
+  assert.equal(s2.pantasRemaining, 0)
+  assert.equal(s2.setLimit, 4)
   assert.equal(s2.setRemaining, 0)
+  assert.equal(s2.pdfLimit, 5)
+  assert.equal(s2.pdfRemaining, 0)
+  assert.equal(s2.resetAt?.getTime(), proStart.getTime() + 48 * 3600 * 1000)
 
-  // 3. Acara tepat 96 jam lalu (sempadan inklusif >= windowStart) masih dikira
+  // 3. MAX 9 pantas / 6 set / PDF tanpa had, reset 24 jam
+  const maxStart = hoursAgo(1)
   const s3 = computeQuotaSummary({
-    plan: 'PERCUMA',
-    events: [{ action: 'PDF_GENERATED', createdAt: hoursAgo(96) }],
+    plan: 'MAX',
+    planStartedAt: maxStart,
+    planExpiresAt: hoursAhead(24 * 30),
+    events: Array.from({ length: 20 }, () => ({
+      action: 'PDF_GENERATED' as const,
+      createdAt: hoursAgo(0.5),
+    })),
     now: NOW,
   })
-  assert.equal(s3.pdfUsed, 1)
-  assert.equal(s3.pdfRemaining, 2)
+  assert.equal(s3.pantasLimit, 9)
+  assert.equal(s3.setLimit, 6)
+  assert.equal(s3.pdfLimit, null)
+  assert.equal(s3.pdfRemaining, null)
+  assert.equal(s3.resetAt?.getTime(), maxStart.getTime() + 24 * 3600 * 1000)
 
-  // 4. Acara 96.01 jam lalu gugur daripada tetingkap bergerak
+  // 4. Kaunter PANTAS berasingan daripada SET (tidak campur)
   const s4 = computeQuotaSummary({
     plan: 'PERCUMA',
-    events: [{ action: 'PDF_GENERATED', createdAt: new Date(hoursAgo(96).getTime() - 1000) }],
+    accountCreatedAt: hoursAgo(1),
+    events: [
+      { action: 'PANTAS_GENERATED', createdAt: hoursAgo(0.5) },
+      { action: 'PANTAS_GENERATED', createdAt: hoursAgo(0.4) },
+      { action: 'SET_GENERATED', createdAt: hoursAgo(0.3) },
+    ],
     now: NOW,
   })
-  assert.equal(s4.pdfUsed, 0)
-  assert.equal(s4.pdfRemaining, 3)
+  assert.equal(s4.pantasUsed, 2)
+  assert.equal(s4.pantasRemaining, 1)
+  assert.equal(s4.setUsed, 1)
+  assert.equal(s4.setRemaining, 1)
 
-  // 5. Campur acara lama (>96j) dan baru (<96j)
+  // 5. Reset tetap ikut tarikh mula pelan, bukan tetingkap bergerak:
+  //    PRO bermula 60 jam lalu (48 jam/cycle) -> cycle semasa mula 12 jam lalu.
+  const fixedStart = hoursAgo(60)
   const s5 = computeQuotaSummary({
-    plan: 'PERCUMA',
+    plan: 'PRO',
+    planStartedAt: fixedStart,
+    planExpiresAt: hoursAhead(24 * 30),
     events: [
-      { action: 'SET_GENERATED', createdAt: hoursAgo(120) },
-      { action: 'SET_GENERATED', createdAt: hoursAgo(100) },
-      { action: 'SET_GENERATED', createdAt: hoursAgo(48) },
-      { action: 'PDF_GENERATED', createdAt: hoursAgo(97) },
-      { action: 'PDF_GENERATED', createdAt: hoursAgo(12) },
+      { action: 'SET_GENERATED', createdAt: hoursAgo(20) }, // cycle lama
+      { action: 'SET_GENERATED', createdAt: hoursAgo(5) }, // cycle semasa
     ],
     now: NOW,
   })
   assert.equal(s5.setUsed, 1)
-  assert.equal(s5.setRemaining, 4)
-  assert.equal(s5.pdfUsed, 1)
-  assert.equal(s5.pdfRemaining, 2)
+  assert.equal(s5.windowStart.getTime(), fixedStart.getTime() + 48 * 3600 * 1000)
+  assert.equal(s5.resetAt?.getTime(), fixedStart.getTime() + 96 * 3600 * 1000)
 
-  // 6. Acara PDF penuh 3/3 tidak menghalang baki set 5/5
+  // 6. resetAt tidak bergerak walaupun ada acara baharu dalam cycle semasa
   const s6 = computeQuotaSummary({
-    plan: 'PERCUMA',
-    events: [
-      { action: 'PDF_GENERATED', createdAt: hoursAgo(1) },
-      { action: 'PDF_GENERATED', createdAt: hoursAgo(2) },
-      { action: 'PDF_GENERATED', createdAt: hoursAgo(3) },
-    ],
+    plan: 'PRO',
+    planStartedAt: fixedStart,
+    planExpiresAt: hoursAhead(24 * 30),
+    events: [{ action: 'SET_GENERATED', createdAt: hoursAgo(1) }],
     now: NOW,
   })
-  assert.equal(s6.pdfRemaining, 0)
-  assert.equal(s6.setRemaining, 5)
+  assert.equal(s6.resetAt?.getTime(), s5.resetAt?.getTime())
 
-  // 7. Acara masa depan (clock skew) tidak masuk tetingkap <= now
+  // 7. PERCUMA: cycle 5 hari ikut tarikh akaun dicipta; acara cycle lama diabaikan
+  const createdOld = hoursAgo(130)
   const s7 = computeQuotaSummary({
     plan: 'PERCUMA',
-    events: [{ action: 'SET_GENERATED', createdAt: hoursAgo(-2) }],
+    accountCreatedAt: createdOld,
+    events: [
+      { action: 'SET_GENERATED', createdAt: hoursAgo(20) }, // sebelum windowSemasa (10 jam)
+      { action: 'PDF_GENERATED', createdAt: hoursAgo(2) },
+    ],
     now: NOW,
   })
+  assert.equal(s7.windowStart.getTime(), createdOld.getTime() + 120 * 3600 * 1000)
+  assert.equal(s7.resetAt?.getTime(), createdOld.getTime() + 240 * 3600 * 1000)
   assert.equal(s7.setUsed, 0)
+  assert.equal(s7.pdfUsed, 1)
+  assert.equal(s7.pdfRemaining, 2)
 
-  // 8. Pelan RM5 guna tetingkap 24 jam (10 set / 30 PDF)
+  // 8. Acara tepat di sempadan windowStart dikira; 1 ms sebelum tidak
+  const boundaryStart = hoursAgo(10)
   const s8 = computeQuotaSummary({
-    plan: 'RM5',
-    planExpiresAt: hoursAgo(-240),
-    events: [
-      { action: 'SET_GENERATED', createdAt: hoursAgo(25) },
-      { action: 'SET_GENERATED', createdAt: hoursAgo(5) },
-    ],
-    now: NOW,
-  })
-  assert.equal(s8.plan, 'RM5')
-  assert.equal(s8.setUsed, 1)
-  assert.equal(s8.setRemaining, 9)
-  assert.equal(s8.pdfLimit, 30)
-
-  // 9. Pelan RM10 aktif: 30 set / 60 PDF / 24 jam
-  const s9 = computeQuotaSummary({
-    plan: 'RM10',
-    planExpiresAt: hoursAgo(-100),
-    events: [{ action: 'PDF_GENERATED', createdAt: hoursAgo(2) }],
-    now: NOW,
-  })
-  assert.equal(s9.plan, 'RM10')
-  assert.equal(s9.setLimit, 30)
-  assert.equal(s9.pdfRemaining, 59)
-
-  // 10. Pelan RM10 tamat tempoh jatuh balik kepada PERCUMA
-  const s10 = computeQuotaSummary({
-    plan: 'RM10',
-    planExpiresAt: hoursAgo(1),
-    events: [{ action: 'SET_GENERATED', createdAt: hoursAgo(50) }],
-    now: NOW,
-  })
-  assert.equal(s10.plan, 'PERCUMA')
-  assert.equal(s10.setLimit, 5)
-  assert.equal(s10.setUsed, 1)
-
-  // 11. Pelan tamat tepat pada NOW dianggap tamat (<= now)
-  assert.equal(getEffectivePlan('RM5', NOW, NOW), 'PERCUMA')
-
-  // 12. Pengiraan resetAt menunjuk tepat windowHours selepas acara paling awal aktif
-  const oldest = hoursAgo(20)
-  const s12 = computeQuotaSummary({
     plan: 'PERCUMA',
+    accountCreatedAt: hoursAgo(130),
     events: [
-      { action: 'SET_GENERATED', createdAt: oldest },
-      { action: 'SET_GENERATED', createdAt: hoursAgo(2) },
+      { action: 'PANTAS_GENERATED', createdAt: boundaryStart },
+      { action: 'PANTAS_GENERATED', createdAt: new Date(boundaryStart.getTime() - 1) },
     ],
     now: NOW,
   })
-  assert.equal(s12.resetAt?.getTime(), oldest.getTime() + 96 * 3600 * 1000)
+  assert.equal(s8.pantasUsed, 1)
+
+  // 9. Acara masa depan tidak dikira
+  const s9 = computeQuotaSummary({
+    plan: 'PERCUMA',
+    accountCreatedAt: hoursAgo(1),
+    events: [{ action: 'SET_GENERATED', createdAt: hoursAgo(-1) }],
+    now: NOW,
+  })
+  assert.equal(s9.setUsed, 0)
+
+  // 10. Pelan tamat tepat pada NOW dianggap PERCUMA
+  assert.equal(getEffectivePlan('PRO', NOW, NOW), 'PERCUMA')
+  assert.equal(getEffectivePlan('MAX', hoursAgo(1), NOW), 'PERCUMA')
+  assert.equal(getEffectivePlan('MAX', hoursAhead(1), NOW), 'MAX')
+
+  // 11. Pelan MAX tamat tempoh jatuh ke had PERCUMA
+  const s11 = computeQuotaSummary({
+    plan: 'MAX',
+    planStartedAt: hoursAgo(24 * 40),
+    planExpiresAt: hoursAgo(1),
+    accountCreatedAt: hoursAgo(1),
+    events: [],
+    now: NOW,
+  })
+  assert.equal(s11.plan, 'PERCUMA')
+  assert.equal(s11.pantasLimit, 3)
+  assert.equal(s11.pdfLimit, 3)
+
+  // 12. Pelan berbayar tanpa planStartedAt guna fallback planExpiresAt - 30 hari
+  const expiry = hoursAhead(24 * 30)
+  const s12 = computeQuotaSummary({
+    plan: 'PRO',
+    planExpiresAt: expiry,
+    events: [],
+    now: NOW,
+  })
+  assert.equal(s12.windowStart.getTime(), NOW.getTime())
+  assert.equal(s12.resetAt?.getTime(), NOW.getTime() + 48 * 3600 * 1000)
 }
 
 // --- Semakan R2 URL encoding ---
@@ -182,22 +227,29 @@ const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3600 * 1000)
     ...overrides,
   })
 
+  // Unit bercampur/berbab sampingan layak walaupun bab sampingan tidak dipilih.
   const bercampurQ = mkQ('q-mix', 'subjektif', 'T5-B2', 6, {
     babSampingan: ['T4-B1'],
     bercampur: true,
   })
   assert.equal(
     isQuestionEligible(bercampurQ, { selectedBabs: ['T5-B2'], jenis: 'subjektif' }),
-    false,
+    true,
   )
   assert.equal(
     isQuestionEligible(bercampurQ, { selectedBabs: ['T5-B2', 'T4-B1'], jenis: 'subjektif' }),
     true,
   )
+  // Hanya babUtama ditapis.
+  assert.equal(
+    isQuestionEligible(bercampurQ, { selectedBabs: ['T4-B1'], jenis: 'subjektif' }),
+    false,
+  )
 
+  // SET campur: 30 objektif + subjektif untuk 70 markah = 100 markah.
   const pool: QuestionCandidate[] = [
-    ...Array.from({ length: 25 }, (_, i) => mkQ(`o-${i}`, 'objektif', 'T4-B1', 1)),
-    ...Array.from({ length: 12 }, (_, i) => mkQ(`s-${i}`, 'subjektif', 'T4-B1', 10)),
+    ...Array.from({ length: 35 }, (_, i) => mkQ(`o-${i}`, 'objektif', 'T4-B1', 1)),
+    ...Array.from({ length: 10 }, (_, i) => mkQ(`s-${i}`, 'subjektif', 'T4-B1', 10)),
   ]
   const campurSet = selectQuestionsForSet(pool, {
     mode: 'SET',
@@ -206,8 +258,92 @@ const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3600 * 1000)
     rng: () => 0.1,
   })
   const objCount = campurSet.items.filter((q) => q.jenis === 'objektif').length
-  assert.equal(objCount, 20)
+  const subjMarks = campurSet.items
+    .filter((q) => q.jenis === 'subjektif')
+    .reduce((a, q) => a + q.markah, 0)
+  assert.equal(objCount, 30)
+  assert.equal(subjMarks, 70)
   assert.equal(campurSet.jumlahMarkah, 100)
+  assert.equal(campurSet.notaTambahan, null)
+
+  // PANTAS: 1–3 bab, taburan tetap ikut urutan pilihan pengguna.
+  const pPool: QuestionCandidate[] = ['T5-B1', 'T5-B2', 'T5-B3'].flatMap((bab) => [
+    ...Array.from({ length: 12 }, (_, i) => mkQ(`${bab}-o-${i}`, 'objektif', bab, 1)),
+    ...Array.from({ length: 6 }, (_, i) => mkQ(`${bab}-s-${i}`, 'subjektif', bab, 10)),
+  ])
+  const pantas = (
+    jenis: 'objektif' | 'subjektif' | 'campur',
+    babs: string[],
+    src: QuestionCandidate[] = pPool,
+  ) =>
+    selectQuestionsForSet(src, {
+      mode: 'PANTAS',
+      jenis,
+      selectedBabs: babs,
+      rng: () => 0.1,
+    })
+
+  const objs = (items: QuestionCandidate[], bab: string) =>
+    items.filter((q) => q.babUtama === bab && q.jenis === 'objektif').length
+  const subjs = (items: QuestionCandidate[], bab: string) =>
+    items.filter((q) => q.babUtama === bab && q.jenis === 'subjektif').length
+
+  // objektif: 1 bab=9; 2 bab=4+5; 3 bab=3+3+3
+  assert.deepEqual([objs(pantas('objektif', ['T5-B1']).items, 'T5-B1')], [9])
+  const p2 = pantas('objektif', ['T5-B3', 'T5-B1']).items
+  assert.deepEqual([objs(p2, 'T5-B3'), objs(p2, 'T5-B1')], [4, 5])
+  const p3 = pantas('objektif', ['T5-B1', 'T5-B2', 'T5-B3']).items
+  assert.deepEqual(p3.length, 9)
+  for (const bab of ['T5-B1', 'T5-B2', 'T5-B3']) assert.equal(objs(p3, bab), 3)
+
+  // subjektif: 1 bab=3; 2 bab=1+2; 3 bab=1+1+1
+  assert.deepEqual([subjs(pantas('subjektif', ['T5-B2']).items, 'T5-B2')], [3])
+  const s2 = pantas('subjektif', ['T5-B3', 'T5-B1']).items
+  assert.deepEqual([subjs(s2, 'T5-B3'), subjs(s2, 'T5-B1')], [1, 2])
+  const s3 = pantas('subjektif', ['T5-B1', 'T5-B2', 'T5-B3']).items
+  for (const bab of ['T5-B1', 'T5-B2', 'T5-B3']) assert.equal(subjs(s3, bab), 1)
+
+  // campur: 1 bab=3 obj+2 subj; 2 bab=bab1 2 obj+1 subj, bab2 1 obj+1 subj;
+  //        3 bab=bab1 1 subj, bab2 1 subj, bab3 3 obj
+  const m1 = pantas('campur', ['T5-B1']).items
+  assert.deepEqual([objs(m1, 'T5-B1'), subjs(m1, 'T5-B1')], [3, 2])
+  const m2 = pantas('campur', ['T5-B1', 'T5-B2']).items
+  assert.deepEqual(
+    [objs(m2, 'T5-B1'), subjs(m2, 'T5-B1'), objs(m2, 'T5-B2'), subjs(m2, 'T5-B2')],
+    [2, 1, 1, 1],
+  )
+  const m3 = pantas('campur', ['T5-B1', 'T5-B2', 'T5-B3']).items
+  assert.deepEqual(
+    [
+      objs(m3, 'T5-B1'),
+      subjs(m3, 'T5-B1'),
+      objs(m3, 'T5-B2'),
+      subjs(m3, 'T5-B2'),
+      objs(m3, 'T5-B3'),
+      subjs(m3, 'T5-B3'),
+    ],
+    [0, 1, 0, 1, 3, 0],
+  )
+
+  // Stok tak cukup: ambil semua yang ada + nota kekurangan.
+  const kurangPool = [
+    ...Array.from({ length: 2 }, (_, i) => mkQ(`k-o-${i}`, 'objektif', 'T5-B1', 1)),
+  ]
+  const kurang = pantas('objektif', ['T5-B1'], kurangPool)
+  assert.equal(kurang.items.length, 2)
+  assert.ok(kurang.notaTambahan?.includes('2 daripada 9'))
+
+  // SET campur stok tak cukup: ambil semua yang ada + nota kekurangan.
+  const kurangSet = selectQuestionsForSet(
+    [
+      ...Array.from({ length: 10 }, (_, i) => mkQ(`ks-o-${i}`, 'objektif', 'T4-B1', 1)),
+      ...Array.from({ length: 12 }, (_, i) => mkQ(`ks-s-${i}`, 'subjektif', 'T4-B1', 10)),
+    ],
+    { mode: 'SET', jenis: 'campur', selectedBabs: ['T4-B1'], rng: () => 0.1 },
+  )
+  assert.equal(kurangSet.items.filter((q) => q.jenis === 'objektif').length, 10)
+  assert.equal(kurangSet.jumlahMarkah, 80)
+  assert.ok(kurangSet.notaTambahan?.includes('80 markah'))
 }
 
 // --- Zum awal paparan penuh: lebar penuh, tidak melebihi saiz asal imej ---
@@ -218,4 +354,4 @@ const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3600 * 1000)
   assert.equal(zumAwalLebarPenuh(0, 390), 1)
 }
 
-console.log('Semua ujian unit teras (12 kes tepi kuota, R2, kamus, bercampur, set-generator, zum) LULUS!')
+console.log('Semua ujian unit teras (kuota tetap 3 pelan, R2, kamus, bab, set-generator, zum) LULUS!')

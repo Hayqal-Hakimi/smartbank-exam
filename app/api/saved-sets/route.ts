@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { auth } from '@/auth'
 import { handleApiError } from '@/lib/api-helpers'
 import { prisma } from '@/lib/prisma'
+import { PLAN_POLICIES } from '@/lib/config'
 import { getEffectivePlan } from '@/lib/quota'
 
 const saveSetSchema = z.object({
@@ -53,10 +54,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (getEffectivePlan(user.plan, user.planExpiresAt) !== 'RM10') {
+    if (!PLAN_POLICIES[getEffectivePlan(user.plan, user.planExpiresAt)].allowSaveSet) {
       return NextResponse.json(
         {
-          error: 'Simpan set hanya tersedia untuk pelan RM10.',
+          error: 'Simpan set hanya tersedia untuk pelan MAX.',
           code: 'PLAN_REQUIRED',
         },
         { status: 403 },

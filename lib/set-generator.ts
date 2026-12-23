@@ -25,8 +25,6 @@ export type GenerationOptions = {
   jenis: SetKind
   selectedBabs: string[]
   hanyaSkema?: boolean
-  tahun?: number | null
-  negeri?: string | null
   rng?: () => number
 }
 
@@ -48,20 +46,13 @@ function shuffleWithRng<T>(items: T[], rng: () => number): T[] {
 
 export function isQuestionEligible(
   q: QuestionCandidate,
-  opts: Pick<GenerationOptions, 'selectedBabs' | 'jenis' | 'hanyaSkema' | 'tahun' | 'negeri'>,
+  opts: Pick<GenerationOptions, 'selectedBabs' | 'jenis' | 'hanyaSkema'>,
 ): boolean {
   const babSet = new Set(opts.selectedBabs)
   if (!babSet.has(q.babUtama)) return false
 
-  // Keputusan 14 Dis: unit bercampur masuk hanya jika SEMUA babnya (utama + sampingan) dipilih.
-  if (q.bercampur && q.babSampingan.some((b) => !babSet.has(b))) {
-    return false
-  }
-
   if (opts.jenis !== 'campur' && q.jenis !== opts.jenis) return false
   if (opts.hanyaSkema && q.jawapanStatus !== 'ada_skema') return false
-  if (opts.tahun != null && q.tahun !== opts.tahun) return false
-  if (opts.negeri != null && q.negeri !== opts.negeri) return false
 
   return true
 }
@@ -131,29 +122,50 @@ export function selectQuestionsForSet(
   const pool = allQuestions.filter((q) => isQuestionEligible(q, opts))
 
   if (opts.mode === 'PANTAS') {
+    const jumlahBab = opts.selectedBabs.length
+    if (jumlahBab < 1 || jumlahBab > 3) {
+      throw new Error('Soalan Pantas hanya untuk 1–3 bab.')
+    }
+
+    // Taburan tetap ikut bilangan bab dan urutan pilihan pengguna.
+    const agihan =
+      opts.jenis === 'objektif'
+        ? { objektif: jumlahBab === 1 ? [9] : jumlahBab === 2 ? [4, 5] : [3, 3, 3], subjektif: [0, 0, 0] }
+        : opts.jenis === 'subjektif'
+          ? { objektif: [0, 0, 0], subjektif: jumlahBab === 1 ? [3] : jumlahBab === 2 ? [1, 2] : [1, 1, 1] }
+          : jumlahBab === 1
+            ? { objektif: [3], subjektif: [2] }
+            : jumlahBab === 2
+              ? { objektif: [2, 1], subjektif: [1, 1] }
+              : { objektif: [0, 0, 3], subjektif: [1, 1, 0] }
+
     const picked: QuestionCandidate[] = []
-    for (const bab of opts.selectedBabs) {
+    opts.selectedBabs.forEach((bab, i) => {
       const babPool = shuffleWithRng(
         pool.filter((q) => q.babUtama === bab),
         rng,
       )
-      if (opts.jenis === 'objektif') {
-        picked.push(...babPool.filter((q) => q.jenis === 'objektif').slice(0, 4))
-      } else if (opts.jenis === 'subjektif') {
-        picked.push(...babPool.filter((q) => q.jenis === 'subjektif').slice(0, 2))
-      } else {
-        const subj = babPool.filter((q) => q.jenis === 'subjektif').slice(0, 1)
-        const obj = babPool.filter((q) => q.jenis === 'objektif').slice(0, 3)
-        picked.push(...subj, ...obj)
-      }
-    }
+      const subj = babPool
+        .filter((q) => q.jenis === 'subjektif')
+        .slice(0, agihan.subjektif[i] ?? 0)
+      const obj = babPool
+        .filter((q) => q.jenis === 'objektif')
+        .slice(0, agihan.objektif[i] ?? 0)
+      picked.push(...subj, ...obj)
+    })
 
+    const jangkaan =
+      agihan.objektif.reduce((a, b) => a + b, 0) + agihan.subjektif.reduce((a, b) => a + b, 0)
     const total = picked.reduce((acc, q) => acc + (q.jenis === 'objektif' ? 1 : q.markah), 0)
+    const nota =
+      picked.length > 0 && picked.length < jangkaan
+        ? `Stok bab terpilih hanya ${picked.length} daripada ${jangkaan} soalan yang diminta.`
+        : null
     return {
       items: picked,
       sasaranMarkah: null,
       jumlahMarkah: total,
-      notaTambahan: null,
+      notaTambahan: nota,
     }
   }
 
@@ -193,15 +205,14 @@ export function selectQuestionsForSet(
     }
   }
 
-  // Mode SET + jenis 'campur': 100 markah, objektif maks 20 soalan.
+  // Mode SET + jenis 'campur': 30 objektif + subjektif untuk 70 markah.
   const objPool = pool.filter((q) => q.jenis === 'objektif')
-  const pickedObj = takeBalancedByChapter(objPool, opts.selectedBabs, 20, rng)
-  const remainingTarget = Math.max(0, 100 - pickedObj.length)
+  const pickedObj = takeBalancedByChapter(objPool, opts.selectedBabs, 30, rng)
   const subjPool = shuffleWithRng(
     pool.filter((q) => q.jenis === 'subjektif'),
     rng,
   )
-  const subjRes = pickUpToTargetMarks(subjPool, remainingTarget)
+  const subjRes = pickUpToTargetMarks(subjPool, 70)
   const totalMarks = pickedObj.length + subjRes.totalMarks
   const combined = [...pickedObj, ...subjRes.picked]
 

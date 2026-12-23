@@ -22,17 +22,19 @@ export type AccountClientProps = {
     role: string
   } | null
   quota: {
-    plan: 'PERCUMA' | 'RM5' | 'RM10'
+    plan: 'PERCUMA' | 'PRO' | 'MAX'
     policy: {
       nama: string
       hargaLabel: string
       windowLabel: string
       allowSaveSet: boolean
     }
+    pantasUsed: number
+    pantasLimit: number
     setUsed: number
     setLimit: number
     pdfUsed: number
-    pdfLimit: number
+    pdfLimit: number | null
     unlimited?: boolean
   }
   devices: Array<{
@@ -51,13 +53,13 @@ export type AccountClientProps = {
   }>
   payments: Array<{
     id: string
-    plan: 'PERCUMA' | 'RM5' | 'RM10'
+    plan: 'PERCUMA' | 'PRO' | 'MAX'
     transactionRef: string
     status: 'PENDING' | 'APPROVED' | 'REJECTED'
     createdAt: string
   }>
   plans: Array<{
-    id: 'PERCUMA' | 'RM5' | 'RM10'
+    id: 'PERCUMA' | 'PRO' | 'MAX'
     nama: string
     harga: string
     ciri: string[]
@@ -79,7 +81,7 @@ export function AkaunClient({
   payments: initialPayments,
   plans,
 }: AccountClientProps) {
-  const [selectedPlan, setSelectedPlan] = useState<'RM5' | 'RM10'>('RM10')
+  const [selectedPlan, setSelectedPlan] = useState<'PRO' | 'MAX'>('MAX')
   const [transactionRef, setTransactionRef] = useState('')
   const [nota, setNota] = useState('')
   const [payBusy, setPayBusy] = useState(false)
@@ -166,7 +168,7 @@ export function AkaunClient({
         <p className="text-sm text-muted tabular-nums">
           {quota.unlimited
             ? 'Mod ujian tempatan — jana tanpa had'
-            : `Set ${quota.setUsed}/${quota.setLimit} · PDF ${quota.pdfUsed}/${quota.pdfLimit} (${quota.policy.windowLabel})`}
+            : `Pantas ${quota.pantasUsed}/${quota.pantasLimit} · Set ${quota.setUsed}/${quota.setLimit} · PDF ${quota.pdfLimit === null ? 'tanpa had' : `${quota.pdfUsed}/${quota.pdfLimit}`} (${quota.policy.windowLabel})`}
         </p>
       </div>
 
@@ -203,17 +205,25 @@ export function AkaunClient({
         </SectionHeading>
         {quota.unlimited ? (
           <p className="text-sm text-muted">
-            Kuota tidak dikuatkuasakan dalam mod ujian tempatan. Pelan RM10 membuka semua ciri untuk ujian.
+            Kuota tidak dikuatkuasakan dalam mod ujian tempatan. Pelan MAX membuka semua ciri untuk ujian.
           </p>
         ) : (
           <>
+            <Meter label="Soalan Pantas" guna={quota.pantasUsed} had={quota.pantasLimit} />
             <Meter label="Set dijana" guna={quota.setUsed} had={quota.setLimit} />
-            <Meter
-              label="PDF dijana"
-              guna={quota.pdfUsed}
-              had={quota.pdfLimit}
-              nota={quota.policy.windowLabel}
-            />
+            {quota.pdfLimit === null ? (
+              <div className="flex items-center justify-between text-sm">
+                <span>PDF dijana</span>
+                <span className="font-semibold">Tanpa had</span>
+              </div>
+            ) : (
+              <Meter
+                label="PDF dijana"
+                guna={quota.pdfUsed}
+                had={quota.pdfLimit}
+                nota={quota.policy.windowLabel}
+              />
+            )}
           </>
         )}
       </section>
@@ -251,7 +261,7 @@ export function AkaunClient({
                     type="button"
                     variant="outline"
                     onClick={() => {
-                      setSelectedPlan(p.id as 'RM5' | 'RM10')
+                      setSelectedPlan(p.id as 'PRO' | 'MAX')
                       document.getElementById('langgan')?.scrollIntoView({ behavior: 'smooth' })
                     }}
                     className="w-full"
@@ -266,14 +276,14 @@ export function AkaunClient({
       </section>
 
       <section aria-labelledby="set-saya" className="flex flex-col gap-3">
-        <SectionHeading aside={!quota.policy.allowSaveSet ? <LockNote>RM10</LockNote> : undefined}>
+        <SectionHeading aside={!quota.policy.allowSaveSet ? <LockNote>MAX sahaja</LockNote> : undefined}>
           <span id="set-saya">Set saya</span>
         </SectionHeading>
         {savedSets.length === 0 ? (
           <p className="rounded-lg border border-dashed bg-surface p-3 text-xs text-muted">
             {quota.policy.allowSaveSet
               ? 'Belum ada set disimpan.'
-              : 'Naik taraf ke pelan RM10 untuk menyimpan dan membuka semula set latihan.'}
+              : 'Naik taraf ke pelan MAX untuk menyimpan dan membuka semula set latihan.'}
           </p>
         ) : (
           <ul className="flex flex-col gap-2">
@@ -348,21 +358,24 @@ export function AkaunClient({
         />
         <form onSubmit={handlePaymentSubmit} className="flex flex-col gap-3">
           <div className="grid grid-cols-2 gap-2">
-            {(['RM5', 'RM10'] as const).map((tier) => (
-              <button
-                key={tier}
-                type="button"
-                onClick={() => setSelectedPlan(tier)}
-                className={cn(
-                  'min-h-11 rounded-md border px-3 text-sm font-semibold transition-colors',
-                  selectedPlan === tier
-                    ? 'border-primary bg-accent text-primary'
-                    : 'border-border bg-surface text-text hover:border-primary',
-                )}
-              >
-                {tier}
-              </button>
-            ))}
+            {plans.filter((p) => p.id !== 'PERCUMA').map((p) => {
+              const tier = p.id as 'PRO' | 'MAX'
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setSelectedPlan(tier)}
+                  className={cn(
+                    'min-h-11 rounded-md border px-3 text-sm font-semibold transition-colors',
+                    selectedPlan === tier
+                      ? 'border-primary bg-accent text-primary'
+                      : 'border-border bg-surface text-text hover:border-primary',
+                  )}
+                >
+                  {`${p.nama} (${p.harga})`}
+                </button>
+              )
+            })}
           </div>
 
           <div className="flex flex-col gap-1">
