@@ -32,7 +32,7 @@ function encodeKey(objectKey: string): string {
     .replace(/^\/+/, '')
     .trim()
     .split('/')
-    .map((segment) => encodeURIComponent(segment))
+    .map((segment) => encodeQuery(segment))
     .join('/')
 }
 

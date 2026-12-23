@@ -195,6 +195,8 @@ const hoursAhead = (h: number) => new Date(NOW.getTime() + h * 3600 * 1000)
   assert.ok(signed?.includes('X-Amz-Expires=120'))
   assert.ok(signed?.includes('X-Amz-SignedHeaders=host'))
   assert.ok(signed?.includes('&X-Amz-Signature='))
+  const signedParen = signedR2GetUrl('bank/imej-potong/spmtrial/MATEMATIK K2 KELANTAN (YIK)-2026/a#8.jpg', new Date('2026-01-01T00:00:00Z'), 120)
+  assert.ok(signedParen?.includes('/bank/imej-potong/spmtrial/MATEMATIK%20K2%20KELANTAN%20%28YIK%29-2026/a%238.jpg?'))
   assert.equal(signedR2GetUrl('', new Date()), null)
   assert.equal(signedR2GetUrl(null), null)
   delete process.env.R2_ACCESS_KEY_ID
