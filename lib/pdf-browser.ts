@@ -1,6 +1,6 @@
 'use client'
 
-import { PDFDocument, PageSizes, StandardFonts, rgb } from 'pdf-lib'
+import { PDFDocument, PageSizes, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
 
 export type PdfQuestionItem = {
   id: string
@@ -52,6 +52,95 @@ async function fetchJpgBytes(
 
 function safeAscii(text: string): string {
   return text.replace(/[^\x20-\x7E]/g, ' ')
+}
+
+const MARGIN_X = 36
+const MARGIN_TOP = 44
+const MARGIN_BOTTOM = 36
+const HEADER_LINE = 14
+const QUESTION_GAP = 14
+const MIN_SLICE_HEIGHT = 60
+const SLICE_JPEG_QUALITY = 0.9
+
+type FlowState = {
+  doc: PDFDocument
+  font: PDFFont
+  fontBold: PDFFont
+  page: PDFPage | null
+  y: number
+  contentWidth: number
+}
+
+function startFlowPage(flow: FlowState) {
+  flow.page = flow.doc.addPage(PageSizes.A4)
+  const { width, height } = flow.page.getSize()
+  flow.contentWidth = width - MARGIN_X * 2
+  flow.y = height - MARGIN_TOP
+}
+
+async function canvasJpegBytes(canvas: HTMLCanvasElement): Promise<Uint8Array> {
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, 'image/jpeg', SLICE_JPEG_QUALITY),
+  )
+  if (!blob) throw new Error('Gagal mengekod imej PDF')
+  return new Uint8Array(await blob.arrayBuffer())
+}
+
+function drawFlowHeader(flow: FlowState, label: string) {
+  if (!flow.page || flow.y - HEADER_LINE - 4 < MARGIN_BOTTOM) {
+    startFlowPage(flow)
+  }
+  const page = flow.page!
+  page.drawText(label.slice(0, 110), {
+    x: MARGIN_X,
+    y: flow.y - 9,
+    size: 8,
+    font: flow.fontBold,
+    color: rgb(0.35, 0.38, 0.45),
+  })
+  flow.y -= HEADER_LINE
+}
+
+/** Lukis imej JPG penuh lebar halaman; potong sambung ke halaman seterusnya bila ruang habis. */
+async function drawJpgFlow(flow: FlowState, jpgBytes: ArrayBuffer, label: string) {
+  drawFlowHeader(flow, label)
+  const bitmap = await createImageBitmap(new Blob([jpgBytes], { type: 'image/jpeg' }))
+  try {
+    const scale = flow.contentWidth / bitmap.width
+    const canvas = document.createElement('canvas')
+    canvas.width = bitmap.width
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('Canvas tidak tersedia')
+
+    let sourceY = 0
+    while (sourceY < bitmap.height) {
+      let available = flow.y - MARGIN_BOTTOM
+      if (!flow.page || available < Math.min(MIN_SLICE_HEIGHT, (bitmap.height - sourceY) * scale)) {
+        startFlowPage(flow)
+        available = flow.y - MARGIN_BOTTOM
+      }
+      const remainingPx = bitmap.height - sourceY
+      const slicePx = Math.max(1, Math.min(remainingPx, Math.floor(available / scale)))
+      canvas.height = slicePx
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.drawImage(bitmap, 0, sourceY, bitmap.width, slicePx, 0, 0, bitmap.width, slicePx)
+
+      const jpg = await flow.doc.embedJpg(await canvasJpegBytes(canvas))
+      const drawHeight = slicePx * scale
+      flow.page!.drawImage(jpg, {
+        x: MARGIN_X,
+        y: flow.y - drawHeight,
+        width: flow.contentWidth,
+        height: drawHeight,
+      })
+      flow.y -= drawHeight
+      sourceY += slicePx
+    }
+  } finally {
+    bitmap.close()
+  }
+  flow.y -= QUESTION_GAP
 }
 
 export async function generateBrowserPdfs(payload: PdfSetPayload): Promise<void> {
@@ -121,32 +210,24 @@ export async function generateBrowserPdfs(payload: PdfSetPayload): Promise<void>
     })
   }
 
+  const soalanFlow: FlowState = { doc: soalanDoc, font, fontBold, page: null, y: 0, contentWidth: 0 }
   for (const item of payload.items) {
-    const page = soalanDoc.addPage(PageSizes.A4)
-    const { width, height } = page.getSize()
     const header = safeAscii(
       `Soalan ${item.turutan} | ${item.babUtama} | ${item.jenis === 'objektif' ? 'Objektif (1 markah)' : `${item.markah} markah`} | ${item.paparanKertas}${item.nomborSoalan ? ` #${item.nomborSoalan}` : ''}`,
     )
-    page.drawText(header.slice(0, 95), { x: 36, y: height - 32, size: 9, font: fontBold })
-
     try {
       const jpgBytes = await fetchJpgBytes(item.id, 'soalan', payload.id)
-      const jpg = await soalanDoc.embedJpg(jpgBytes)
-      const dims = jpg.scaleToFit(width - 72, height - 88)
-      page.drawImage(jpg, {
-        x: (width - dims.width) / 2,
-        y: height - 48 - dims.height,
-        width: dims.width,
-        height: dims.height,
-      })
+      await drawJpgFlow(soalanFlow, jpgBytes, header)
     } catch {
-      page.drawText('Imej soalan gagal dimuat dari pelayan storan.', {
-        x: 36,
-        y: height - 72,
+      drawFlowHeader(soalanFlow, header)
+      soalanFlow.page!.drawText('Imej soalan gagal dimuat dari pelayan storan.', {
+        x: MARGIN_X,
+        y: soalanFlow.y - 2,
         size: 10,
         font,
         color: rgb(0.57, 0.25, 0.05),
       })
+      soalanFlow.y -= 22
     }
   }
 
@@ -188,25 +269,24 @@ export async function generateBrowserPdfs(payload: PdfSetPayload): Promise<void>
     }
   }
 
+  const skemaFlow: FlowState = { doc: skemaDoc, font: sFont, fontBold: sBold, page: null, y: 0, contentWidth: 0 }
   for (const item of subjItems) {
-    const page = skemaDoc.addPage(PageSizes.A4)
-    const { width, height } = page.getSize()
     const header = safeAscii(
       `Skema Soalan ${item.turutan} | ${item.babUtama} | ${item.paparanKertas}${item.nomborSoalan ? ` #${item.nomborSoalan}` : ''}`,
     )
-    page.drawText(header.slice(0, 95), { x: 36, y: height - 32, size: 9, font: sBold })
     try {
       const jpgBytes = await fetchJpgBytes(item.id, 'skema', payload.id)
-      const jpg = await skemaDoc.embedJpg(jpgBytes)
-      const dims = jpg.scaleToFit(width - 72, height - 88)
-      page.drawImage(jpg, {
-        x: (width - dims.width) / 2,
-        y: height - 48 - dims.height,
-        width: dims.width,
-        height: dims.height,
-      })
+      await drawJpgFlow(skemaFlow, jpgBytes, header)
     } catch {
-      page.drawText('Imej skema gagal dimuat.', { x: 36, y: height - 72, size: 10, font: sFont })
+      drawFlowHeader(skemaFlow, header)
+      skemaFlow.page!.drawText('Imej skema gagal dimuat.', {
+        x: MARGIN_X,
+        y: skemaFlow.y - 2,
+        size: 10,
+        font: sFont,
+        color: rgb(0.57, 0.25, 0.05),
+      })
+      skemaFlow.y -= 22
     }
   }
 
