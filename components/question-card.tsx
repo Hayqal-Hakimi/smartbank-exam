@@ -1,3 +1,5 @@
+'use client'
+
 import Link from 'next/link'
 import type { JenisJawapan } from '@/lib/sets'
 import { AnswerBadge, ChapterChip, NeutralChip, QuestionImagePlaceholder } from '@/components/shared'
