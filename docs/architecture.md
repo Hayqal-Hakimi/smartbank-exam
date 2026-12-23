@@ -8,8 +8,8 @@ Tarikh: 22 Disember 2026
 - **Penggayaan:** Tailwind CSS v4 (`app/globals.css`) + komponen asas shadcn / Base UI
 - **Pangkalan Data:** Neon PostgreSQL 18 (`aws-ap-southeast-1`) + Prisma ORM
 - **Pengesahan:** NextAuth.js v5 (`next-auth@beta`) + `@auth/prisma-adapter` (Google OAuth)
-- **Storan Media:** Cloudflare R2 awam (`https://pub-3dad0f2387c74c168db93ee1e67898e8.r2.dev/`) dengan CORS `GET/HEAD *`
-- **Penjanaan PDF:** `pdf-lib` dalam pelayar (memanfaatkan sokongan `Access-Control-Allow-Origin: *` dari R2)
+- **Storan Media:** Cloudflare R2 peribadi (`smartbank-study`); akses melalui proksi aplikasi `/api/imej/[id]` → URL R2 bertandatangan pendek (SigV4, 120 saat) atau proksi `stream=1` untuk PDF pelayar
+- **Penjanaan PDF:** `pdf-lib` dalam pelayar; imej diambil melalui proksi aplikasi (same-origin, sesi log masuk)
 - **Validasi:** `zod` pada sempadan API
 
 ## 2. Pengasingan Skema Pangkalan Data
@@ -52,7 +52,7 @@ repo/
 │   ├── prisma.ts                  # Singleton PrismaClient
 │   ├── chapters.ts                # 19 kod bab (T1-T3, T4-B1..B10, T5-B1..B8) + metadata
 │   ├── kamus.ts                   # Kamus carian kata kunci bab (dari kamus/petunjuk-math.yaml)
-│   ├── r2.ts                      # Pembina URL R2 awam (URL-encode selamat untuk '#' & ruang)
+│   ├── r2.ts                      # URL proksi imej + pre-sign SigV4 R2 (URL-encode selamat untuk '#' & ruang)
 │   ├── quota.ts                   # Pengiraan kuota atomik tetingkap bergerak & cap peranti
 │   ├── set-generator.ts           # Algoritma bina set (Pantas & Set 100 markah / 40 obj / campur)
 │   ├── pdf-browser.ts             # Penjana 2 fail PDF (Soalan + Skema) dalam pelayar via pdf-lib
@@ -86,6 +86,6 @@ repo/
 ## 4. Keselamatan & Sempadan Kepercayaan
 
 1. **Pelayan sebagai Punca Kebenaran Kuota:** Semua semakan had set/PDF, had pelan (`RM5`/`RM10`), dan semakan simpan set berlaku di pelayan sebelum data dipulangkan atau PDF dibenarkan.
-2. **Tiada Kebocoran Rahsia ke Klien:** Hanya `NEXT_PUBLIC_R2_BASE_URL` didedahkan kepada pelayar (bucket R2 memang awam). `DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_SECRET`, dan `ADMIN_EMAILS` kekal di pelayan sahaja.
+2. **Tiada Kebocoran Rahsia ke Klien:** Tiada kredensial R2 atau URL awam dihantar ke klien. `DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_SECRET`, `ADMIN_EMAILS`, dan `R2_*` kekal di pelayan sahaja; imej diakses melalui proksi dengan sesi.
 3. **Next.js 16 Konvensyen:** Parameter dinamik (`params`, `searchParams`) dan `cookies()`/`headers()` diakses secara tak segerak (`await`). Jika menggunakan middleware sempadan laluan, guna konvensyen `proxy.ts` Next.js 16 (atau pengesahan terus di dalam setiap Route Handler & Server Component seperti disyorkan panduan keselamatan Next.js 16).
-4. **Rujukan Imej R2:** Setiap segmen laluan dalam `imejKey`/`skemaKey` di-encode menggunakan `encodeURIComponent` supaya `#` bertukar menjadi `%23` dan ruang menjadi `%20`, mengelakkan pelayar mentafsir `#10.jpg` sebagai fragmen URL.
+4. **Rujukan Imej R2:** Setiap segmen laluan dalam `imejKey`/`skemaKey` di-encode menggunakan `encodeURIComponent` semasa membina URL bertandatangan supaya `#` bertukar menjadi `%23` dan ruang menjadi `%20`.

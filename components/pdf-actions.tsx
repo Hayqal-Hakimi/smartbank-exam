@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Bookmark, Check, FileDown } from 'lucide-react'
 import { generateBrowserPdfs, type PdfSetPayload } from '@/lib/pdf-browser'
 import { LockNote } from '@/components/shared'
+import { fingerprintHeaders } from '@/lib/fingerprint'
 import { Button } from '@/components/ui/button'
 
 type Props = {
@@ -34,6 +35,7 @@ export function PdfActions({
     try {
       const res = await fetch(`/api/sets/${encodeURIComponent(payload.id)}/pdf`, {
         method: 'POST',
+        headers: { ...(await fingerprintHeaders()) },
       })
       const data = await res.json()
       if (!res.ok) {

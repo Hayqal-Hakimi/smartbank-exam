@@ -1,10 +1,8 @@
 import type { PlanTier } from '@prisma/client'
 
-const DEFAULT_R2_BASE_URL = 'https://pub-3dad0f2387c74c168db93ee1e67898e8.r2.dev'
-
 export const APP_CONFIG = {
-  r2BaseUrl: (process.env.NEXT_PUBLIC_R2_BASE_URL || DEFAULT_R2_BASE_URL).replace(/\/+$/, ''),
   maxDevicesPerUser: Number(process.env.MAX_DEVICES_PER_USER || 3),
+  maxAccountsPerDevice: Number(process.env.MAX_ACCOUNTS_PER_DEVICE || 2),
   paidPlanDurationDays: Number(process.env.PAID_PLAN_DURATION_DAYS || 30),
   deviceCookieName: 'sb_device_id',
   adminEmails: (process.env.ADMIN_EMAILS || '')

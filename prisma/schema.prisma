@@ -211,9 +211,10 @@ model UsageEvent {
   action     UsageAction
   refId      String?
   planAtTime PlanTier
-  ipAddress  String?
-  deviceId   String?
-  createdAt  DateTime    @default(now())
+  ipAddress   String?
+  deviceId    String?
+  fingerprint String?
+  createdAt   DateTime    @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -225,6 +226,7 @@ model UserDevice {
   id          String   @id @default(cuid())
   userId      String
   deviceToken String
+  fingerprint String?
   userAgent   String?
   lastIp      String?
   lastSeenAt  DateTime @default(now())
@@ -234,6 +236,7 @@ model UserDevice {
 
   @@unique([userId, deviceToken])
   @@index([userId, lastSeenAt])
+  @@index([fingerprint])
   @@map("user_devices")
 }
 

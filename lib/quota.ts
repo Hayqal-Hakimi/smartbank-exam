@@ -168,7 +168,52 @@ export function getClientIp(headers: Headers): string | null {
   return realIp ? realIp.slice(0, 64) : null
 }
 
-export async function getUserQuotaStatus(userId: string, now: Date = new Date()): Promise<QuotaSummary> {
+type QuotaDb = Pick<Prisma.TransactionClient, 'usageEvent' | 'userDevice'>
+
+async function resolveSharedDeviceScope(
+  db: QuotaDb,
+  params: { deviceToken?: string | null; fingerprint?: string | null },
+): Promise<{ deviceTokens: string[]; anchorAt: Date | null }> {
+  const or: Prisma.UserDeviceWhereInput[] = []
+  if (params.deviceToken) or.push({ deviceToken: params.deviceToken })
+  if (params.fingerprint) or.push({ fingerprint: params.fingerprint })
+  if (or.length === 0) return { deviceTokens: [], anchorAt: null }
+
+  const rows = await db.userDevice.findMany({
+    where: { OR: or },
+    select: { deviceToken: true, createdAt: true },
+  })
+  const deviceTokens = Array.from(new Set(rows.map((r) => r.deviceToken)))
+  const anchorAt = rows.reduce<Date | null>(
+    (min, r) => (!min || r.createdAt < min ? r.createdAt : min),
+    null,
+  )
+  return { deviceTokens, anchorAt }
+}
+
+/** Kuota PERCUMA PANTAS/SET dikongsi pada aras peranti (event akaun lain pada token peranti sama). */
+async function findSharedFreeEvents(
+  db: QuotaDb,
+  params: { userId: string; deviceTokens: string[]; windowStart: Date; now: Date },
+): Promise<Array<{ action: UsageAction; createdAt: Date }>> {
+  if (params.deviceTokens.length === 0) return []
+  return db.usageEvent.findMany({
+    where: {
+      userId: { not: params.userId },
+      action: { in: ['PANTAS_GENERATED', 'SET_GENERATED'] },
+      planAtTime: 'PERCUMA',
+      deviceId: { in: params.deviceTokens },
+      createdAt: { gte: params.windowStart, lte: params.now },
+    },
+    select: { action: true, createdAt: true },
+  })
+}
+
+export async function getUserQuotaStatus(
+  userId: string,
+  now: Date = new Date(),
+  opts?: { deviceToken?: string | null; fingerprint?: string | null },
+): Promise<QuotaSummary> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {
@@ -186,30 +231,45 @@ export async function getUserQuotaStatus(userId: string, now: Date = new Date())
 
   const effectivePlan = getEffectivePlan(user.plan, user.planExpiresAt, now)
   const policy = PLAN_POLICIES[effectivePlan]
-  const anchorAt = getQuotaAnchor({
+  let anchorAt = getQuotaAnchor({
     effectivePlan,
     planStartedAt: user.planStartedAt,
     planExpiresAt: user.planExpiresAt,
     accountCreatedAt: user.createdAt,
     now,
   })
+
+  let deviceTokens: string[] = []
+  if (effectivePlan === 'PERCUMA') {
+    const scope = await resolveSharedDeviceScope(prisma, {
+      deviceToken: opts?.deviceToken,
+      fingerprint: opts?.fingerprint,
+    })
+    deviceTokens = scope.deviceTokens
+    if (scope.anchorAt && scope.anchorAt < anchorAt) anchorAt = scope.anchorAt
+  }
+
   const { windowStart } = getQuotaWindow(policy, anchorAt, now)
 
-  const events = await prisma.usageEvent.findMany({
-    where: {
-      userId,
-      createdAt: { gte: windowStart, lte: now },
-    },
-    select: { action: true, createdAt: true },
-    orderBy: { createdAt: 'asc' },
-  })
+  const [ownEvents, sharedEvents] = await Promise.all([
+    prisma.usageEvent.findMany({
+      where: {
+        userId,
+        createdAt: { gte: windowStart, lte: now },
+      },
+      select: { action: true, createdAt: true },
+      orderBy: { createdAt: 'asc' },
+    }),
+    findSharedFreeEvents(prisma, { userId, deviceTokens, windowStart, now }),
+  ])
 
   return computeQuotaSummary({
     plan: user.plan,
     planStartedAt: user.planStartedAt,
     planExpiresAt: user.planExpiresAt,
     accountCreatedAt: user.createdAt,
-    events,
+    anchorAt,
+    events: [...ownEvents, ...sharedEvents],
     now,
   })
 }
@@ -219,6 +279,7 @@ async function ensureDeviceAllowed(
   params: {
     userId: string
     deviceToken: string | null
+    fingerprint?: string | null
     userAgent?: string | null
     ipAddress?: string | null
     now: Date
@@ -242,9 +303,32 @@ async function ensureDeviceAllowed(
         lastSeenAt: params.now,
         lastIp: params.ipAddress ?? existing.lastIp,
         userAgent: params.userAgent?.slice(0, 200) ?? existing.userAgent,
+        fingerprint: params.fingerprint ?? existing.fingerprint,
       },
     })
     return
+  }
+
+  // Had akaun berbeza per peranti: akaun baharu ke-(max+1) masih boleh log masuk tetapi jana disekat.
+  const linked = await tx.userDevice.findMany({
+    where: {
+      OR: [
+        { deviceToken: params.deviceToken },
+        ...(params.fingerprint ? [{ fingerprint: params.fingerprint }] : []),
+      ],
+    },
+    select: { userId: true },
+  })
+  const linkedUsers = new Set(linked.map((row) => row.userId))
+  if (
+    !linkedUsers.has(params.userId) &&
+    linkedUsers.size >= APP_CONFIG.maxAccountsPerDevice
+  ) {
+    throw new QuotaError(
+      'DEVICE_CAP_REACHED',
+      `Had ${APP_CONFIG.maxAccountsPerDevice} akaun berbeza bagi satu peranti telah dicapai. Akaun ini masih boleh log masuk, tetapi penjanaan disekat.`,
+      403,
+    )
   }
 
   const activeCount = await tx.userDevice.count({
@@ -263,6 +347,7 @@ async function ensureDeviceAllowed(
     data: {
       userId: params.userId,
       deviceToken: params.deviceToken,
+      fingerprint: params.fingerprint ?? null,
       userAgent: params.userAgent?.slice(0, 200) ?? null,
       lastIp: params.ipAddress ?? null,
       lastSeenAt: params.now,
@@ -275,6 +360,7 @@ export async function consumeQuotaAndRun<T>(
     userId: string
     action: UsageAction
     deviceToken?: string | null
+    fingerprint?: string | null
     userAgent?: string | null
     ipAddress?: string | null
     now?: Date
@@ -314,34 +400,56 @@ export async function consumeQuotaAndRun<T>(
     await ensureDeviceAllowed(tx, {
       userId: params.userId,
       deviceToken: params.deviceToken ?? null,
+      fingerprint: params.fingerprint ?? null,
       userAgent: params.userAgent,
       ipAddress: params.ipAddress,
       now,
     })
 
     const policy = PLAN_POLICIES[effectivePlan]
-    const anchorAt = getQuotaAnchor({
+    let anchorAt = getQuotaAnchor({
       effectivePlan,
       planStartedAt: user.planStartedAt,
       planExpiresAt: user.planExpiresAt,
       accountCreatedAt: user.createdAt,
       now,
     })
+
+    let deviceTokens: string[] = []
+    if (effectivePlan === 'PERCUMA') {
+      const scope = await resolveSharedDeviceScope(tx, {
+        deviceToken: params.deviceToken,
+        fingerprint: params.fingerprint,
+      })
+      deviceTokens = scope.deviceTokens
+      if (scope.anchorAt && scope.anchorAt < anchorAt) anchorAt = scope.anchorAt
+    }
+
     const { windowStart } = getQuotaWindow(policy, anchorAt, now)
 
-    const events = await tx.usageEvent.findMany({
-      where: {
+    const [ownEvents, sharedEvents] = await Promise.all([
+      tx.usageEvent.findMany({
+        where: {
+          userId: params.userId,
+          createdAt: { gte: windowStart, lte: now },
+        },
+        select: { action: true, createdAt: true },
+      }),
+      findSharedFreeEvents(tx, {
         userId: params.userId,
-        createdAt: { gte: windowStart, lte: now },
-      },
-      select: { action: true, createdAt: true },
-    })
+        deviceTokens,
+        windowStart,
+        now,
+      }),
+    ])
+    const events = [...ownEvents, ...sharedEvents]
 
     const summaryBefore = computeQuotaSummary({
       plan: user.plan,
       planStartedAt: user.planStartedAt,
       planExpiresAt: user.planExpiresAt,
       accountCreatedAt: user.createdAt,
+      anchorAt,
       events,
       now,
     })
@@ -384,6 +492,7 @@ export async function consumeQuotaAndRun<T>(
         planAtTime: effectivePlan,
         ipAddress: params.ipAddress ?? null,
         deviceId: params.deviceToken ?? null,
+        fingerprint: params.fingerprint ?? null,
         createdAt: now,
       },
       select: { action: true, createdAt: true },
@@ -394,6 +503,7 @@ export async function consumeQuotaAndRun<T>(
       planStartedAt: user.planStartedAt,
       planExpiresAt: user.planExpiresAt,
       accountCreatedAt: user.createdAt,
+      anchorAt,
       events: [...events, createdEvent],
       now,
     })

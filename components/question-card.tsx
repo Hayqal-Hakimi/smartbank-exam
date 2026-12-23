@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import type { JenisJawapan } from '@/lib/sets'
-import { buildR2Url } from '@/lib/r2'
 import { AnswerBadge, ChapterChip, NeutralChip, QuestionImagePlaceholder } from '@/components/shared'
 
 export type QuestionCardData = {
@@ -12,7 +11,7 @@ export type QuestionCardData = {
   babSampingan?: string[]
   markah: number
   jawapanStatus: JenisJawapan
-  imejKey: string
+  adaImej: boolean
   bercampur?: boolean
 }
 
@@ -20,12 +19,16 @@ export function QuestionCard({
   question,
   index,
   query = '',
+  watermark,
 }: {
   question: QuestionCardData
   index?: number
   query?: string
+  watermark?: string
 }) {
-  const imejUrl = buildR2Url(question.imejKey)
+  const imejUrl = question.adaImej
+    ? `/api/imej/${encodeURIComponent(question.id)}?jenis=soalan${query ? `&${query.replace(/^\?/, '')}` : ''}`
+    : null
   const titlePrefix = index !== undefined ? `${index + 1}. ` : ''
   const babSampingan = (question.babSampingan ?? []).filter((kod) => kod !== question.babUtama)
   const metaLine = `${question.nomborSoalan ? `Soalan ${question.nomborSoalan} · ` : ''}${
@@ -38,12 +41,24 @@ export function QuestionCard({
       className="flex h-full min-h-24 gap-3 rounded-lg border bg-surface p-3 transition-colors duration-150 hover:border-primary"
     >
       {imejUrl ? (
-        <img
-          src={imejUrl}
-          alt={`Pratonton ${question.paparanKertas}`}
-          loading="lazy"
-          className="aspect-[3/4] w-16 shrink-0 self-start rounded-md border bg-surface-2 object-cover object-top"
-        />
+        <span className="imej-lindungi relative block aspect-[3/4] w-16 shrink-0 self-start overflow-hidden rounded-md border bg-surface-2">
+          <img
+            src={imejUrl}
+            alt={`Pratonton ${question.paparanKertas}`}
+            loading="lazy"
+            draggable={false}
+            onContextMenu={(event) => event.preventDefault()}
+            className="imej-lindungi size-full object-cover object-top select-none"
+          />
+          {watermark && (
+            <span
+              aria-hidden="true"
+              className="imej-watermark pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden text-center text-[7px] leading-tight font-semibold break-all text-text/30 select-none"
+            >
+              {watermark}
+            </span>
+          )}
+        </span>
       ) : (
         <QuestionImagePlaceholder className="w-16 shrink-0 self-start" />
       )}

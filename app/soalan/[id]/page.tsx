@@ -1,11 +1,11 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { auth } from '@/auth'
 import { prisma } from '@/lib/prisma'
 import { getChapter } from '@/lib/chapters'
-import { buildR2Url } from '@/lib/r2'
+import { buildImejUrl } from '@/lib/r2'
 import { AnswerBadge, ChapterChip, NeutralChip, QuestionImagePlaceholder } from '@/components/shared'
 import { AnswerSheet } from '@/components/answer-sheet'
 import { ZoomableImage } from '@/components/zoomable-image'
@@ -56,20 +56,21 @@ export default async function QuestionPage({ params, searchParams }: Props) {
   let backHref = '/'
   let backLabel = 'Soalan Pantas'
 
+  const session = await auth()
+  if (!session?.user?.id) redirect('/akaun')
+  const watermark = session.user.email ?? session.user.name ?? 'SmartBank Study'
+
   if (setId) {
-    const session = await auth()
-    if (session?.user?.id) {
-      const generatedSet = await prisma.generatedSet.findFirst({
-        where: { id: setId, userId: session.user.id },
-        include: {
-          items: { orderBy: { turutan: 'asc' }, select: { questionId: true } },
-        },
-      })
-      if (generatedSet) {
-        navIds = generatedSet.items.map((i) => i.questionId)
-        backHref = generatedSet.mode === 'SET' ? `/set/hasil?id=${encodeURIComponent(setId)}` : `/pantas?id=${encodeURIComponent(setId)}`
-        backLabel = generatedSet.mode === 'SET' ? 'Set Soalan' : 'Soalan Pantas'
-      }
+    const generatedSet = await prisma.generatedSet.findFirst({
+      where: { id: setId, userId: session.user.id },
+      include: {
+        items: { orderBy: { turutan: 'asc' }, select: { questionId: true } },
+      },
+    })
+    if (generatedSet) {
+      navIds = generatedSet.items.map((i) => i.questionId)
+      backHref = generatedSet.mode === 'SET' ? `/set/hasil?id=${encodeURIComponent(setId)}` : `/pantas?id=${encodeURIComponent(setId)}`
+      backLabel = generatedSet.mode === 'SET' ? 'Set Soalan' : 'Soalan Pantas'
     }
   }
 
@@ -80,8 +81,8 @@ export default async function QuestionPage({ params, searchParams }: Props) {
 
   const utama = getChapter(q.babUtama)
   const babSampingan = q.babSampingan.filter((kod) => kod !== q.babUtama)
-  const imejUrl = buildR2Url(q.imejKey)
-  const skemaUrl = buildR2Url(q.skemaKey)
+  const imejUrl = q.imejKey ? buildImejUrl(q.id, 'soalan', setId) : null
+  const skemaUrl = q.skemaKey ? buildImejUrl(q.id, 'skema', setId) : null
 
   return (
     <div className="flex flex-col gap-3 md:grid md:grid-cols-[minmax(0,1fr)_20rem] md:items-start md:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -119,6 +120,7 @@ export default async function QuestionPage({ params, searchParams }: Props) {
             src={imejUrl}
             alt={`Soalan ${q.paparanKertas}${q.nomborSoalan ? ` #${q.nomborSoalan}` : ''}`}
             pecahan={getPecahanImej(q.id)}
+            watermark={watermark}
             className="w-full rounded"
           />
         ) : (
@@ -139,6 +141,7 @@ export default async function QuestionPage({ params, searchParams }: Props) {
             jawapan={q.jawapanStatus}
             jawapanHuruf={q.jawapanHuruf}
             skemaUrl={skemaUrl}
+            watermark={watermark}
           />
         )}
         <p className="text-sm leading-relaxed text-muted text-pretty">

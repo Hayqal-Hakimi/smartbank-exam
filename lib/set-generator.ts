@@ -33,6 +33,12 @@ export type GeneratedSelection = {
   sasaranMarkah: number | null
   jumlahMarkah: number
   notaTambahan: string | null
+  /** Cukup untuk memenuhi sasaran penuh mod/jenis yang diminta. */
+  stokCukup: boolean
+  /** Kekurangan stok (untuk mesej pengguna bila stokCukup=false). */
+  kekurangan: string | null
+  /** Bab dipilih yang tiada langsung baki soalan untuk penapis ini. */
+  babDilangkau: string[]
 }
 
 function shuffleWithRng<T>(items: T[], rng: () => number): T[] {
@@ -121,6 +127,8 @@ export function selectQuestionsForSet(
   const rng = opts.rng ?? Math.random
   const pool = allQuestions.filter((q) => isQuestionEligible(q, opts))
 
+  const babDilangkau = opts.selectedBabs.filter((bab) => !pool.some((q) => q.babUtama === bab))
+
   if (opts.mode === 'PANTAS') {
     const jumlahBab = opts.selectedBabs.length
     if (jumlahBab < 1 || jumlahBab > 3) {
@@ -139,23 +147,38 @@ export function selectQuestionsForSet(
               ? { objektif: [2, 1], subjektif: [1, 1] }
               : { objektif: [0, 0, 3], subjektif: [1, 1, 0] }
 
-    const picked: QuestionCandidate[] = []
-    opts.selectedBabs.forEach((bab, i) => {
+    const objPools = new Map<string, QuestionCandidate[]>()
+    const subjPools = new Map<string, QuestionCandidate[]>()
+    for (const bab of opts.selectedBabs) {
       const babPool = shuffleWithRng(
         pool.filter((q) => q.babUtama === bab),
         rng,
       )
-      const subj = babPool
-        .filter((q) => q.jenis === 'subjektif')
-        .slice(0, agihan.subjektif[i] ?? 0)
-      const obj = babPool
-        .filter((q) => q.jenis === 'objektif')
-        .slice(0, agihan.objektif[i] ?? 0)
-      picked.push(...subj, ...obj)
-    })
+      objPools.set(bab, babPool.filter((q) => q.jenis === 'objektif'))
+      subjPools.set(bab, babPool.filter((q) => q.jenis === 'subjektif'))
+    }
 
-    const jangkaan =
-      agihan.objektif.reduce((a, b) => a + b, 0) + agihan.subjektif.reduce((a, b) => a + b, 0)
+    const objDipilih: QuestionCandidate[] = []
+    const subjDipilih: QuestionCandidate[] = []
+    // Pass pertama: kuota setiap bab.
+    opts.selectedBabs.forEach((bab, i) => {
+      objDipilih.push(...(objPools.get(bab) ?? []).splice(0, agihan.objektif[i] ?? 0))
+      subjDipilih.push(...(subjPools.get(bab) ?? []).splice(0, agihan.subjektif[i] ?? 0))
+    })
+    // Pass kedua: bab habis/kurang dilangkau — slot dialih ke bab lain ikut urutan pilihan.
+    const sasaranObj = agihan.objektif.reduce((a, b) => a + b, 0)
+    const sasaranSubj = agihan.subjektif.reduce((a, b) => a + b, 0)
+    for (const bab of opts.selectedBabs) {
+      while (objDipilih.length < sasaranObj && (objPools.get(bab)?.length ?? 0) > 0) {
+        objDipilih.push(objPools.get(bab)!.shift()!)
+      }
+      while (subjDipilih.length < sasaranSubj && (subjPools.get(bab)?.length ?? 0) > 0) {
+        subjDipilih.push(subjPools.get(bab)!.shift()!)
+      }
+    }
+
+    const picked = [...subjDipilih, ...objDipilih]
+    const jangkaan = sasaranObj + sasaranSubj
     const total = picked.reduce((acc, q) => acc + (q.jenis === 'objektif' ? 1 : q.markah), 0)
     const nota =
       picked.length > 0 && picked.length < jangkaan
@@ -166,6 +189,12 @@ export function selectQuestionsForSet(
       sasaranMarkah: null,
       jumlahMarkah: total,
       notaTambahan: nota,
+      stokCukup: picked.length >= jangkaan,
+      kekurangan:
+        picked.length >= jangkaan
+          ? null
+          : `Baki soalan tidak cukup untuk Soalan Pantas: hanya ${picked.length} daripada ${jangkaan} soalan. Kuota tidak ditolak.`,
+      babDilangkau,
     }
   }
 
@@ -182,6 +211,12 @@ export function selectQuestionsForSet(
       sasaranMarkah: 40,
       jumlahMarkah: picked.length,
       notaTambahan: nota,
+      stokCukup: picked.length >= 40,
+      kekurangan:
+        picked.length >= 40
+          ? null
+          : `Baki soalan objektif tidak cukup: hanya ${picked.length} daripada 40 soalan. Kuota tidak ditolak.`,
+      babDilangkau,
     }
   }
 
@@ -202,6 +237,12 @@ export function selectQuestionsForSet(
       sasaranMarkah: 100,
       jumlahMarkah: totalMarks,
       notaTambahan: nota,
+      stokCukup: totalMarks >= 100,
+      kekurangan:
+        totalMarks >= 100
+          ? null
+          : `Baki markah subjektif tidak cukup: hanya ${totalMarks} daripada 100 markah. Kuota tidak ditolak.`,
+      babDilangkau,
     }
   }
 
@@ -223,10 +264,16 @@ export function selectQuestionsForSet(
     nota = `Stok bab terpilih mempunyai ${totalMarks} markah daripada sasaran 100 markah.`
   }
 
+  const stokCukup = pickedObj.length >= 30 && subjRes.totalMarks >= 70
   return {
     items: combined,
     sasaranMarkah: 100,
     jumlahMarkah: totalMarks,
     notaTambahan: nota,
+    stokCukup,
+    kekurangan: stokCukup
+      ? null
+      : `Baki soalan tidak cukup untuk set campur: ${pickedObj.length}/30 objektif dan ${subjRes.totalMarks}/70 markah subjektif. Kuota tidak ditolak.`,
+    babDilangkau,
   }
 }

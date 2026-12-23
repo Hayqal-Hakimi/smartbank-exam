@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { computeQuotaSummary, getEffectivePlan } from '../lib/quota'
-import { buildR2Url } from '../lib/r2'
+import { buildImejUrl, signedR2GetUrl } from '../lib/r2'
 import { searchChapterKeywords } from '../lib/kamus'
 import { isQuestionEligible, selectQuestionsForSet, type QuestionCandidate } from '../lib/set-generator'
 import { zumAwalLebarPenuh } from '../lib/imej-zum'
@@ -179,12 +179,31 @@ const hoursAhead = (h: number) => new Date(NOW.getTime() + h * 3600 * 1000)
   assert.equal(s12.resetAt?.getTime(), NOW.getTime() + 48 * 3600 * 1000)
 }
 
-// --- Semakan R2 URL encoding ---
+// --- Semakan URL imej (proxy aplikasi + signed R2 pendek) ---
 {
-  const url = buildR2Url('bank/imej-potong/edu/3428-kertas-1/edu-3428-kertas-1#10.jpg')
-  assert.ok(url?.endsWith('/bank/imej-potong/edu/3428-kertas-1/edu-3428-kertas-1%2310.jpg'))
-  const urlSpace = buildR2Url('bank/imej-potong/spmpaper/2024 Kedah Matematik K1/2024 Kedah Matematik K1#1.jpg')
-  assert.ok(urlSpace?.includes('2024%20Kedah%20Matematik%20K1%231.jpg'))
+  const url = buildImejUrl('q/1#2', 'soalan', 'set 3')
+  assert.equal(url, '/api/imej/q%2F1%232?jenis=soalan&setId=set+3')
+  assert.equal(buildImejUrl('q1', 'skema'), '/api/imej/q1?jenis=skema')
+  const prev = { id: process.env.R2_ACCESS_KEY_ID, secret: process.env.R2_SECRET_ACCESS_KEY, bucket: process.env.R2_BUCKET, acct: process.env.R2_ACCOUNT_ID, ep: process.env.R2_S3_ENDPOINT }
+  process.env.R2_ACCESS_KEY_ID = 'AKIDTEST'
+  process.env.R2_SECRET_ACCESS_KEY = 'secret'
+  process.env.R2_BUCKET = 'bucket'
+  process.env.R2_ACCOUNT_ID = 'acct'
+  delete process.env.R2_S3_ENDPOINT
+  const signed = signedR2GetUrl('bank/imej-potong/edu/3428#10.jpg', new Date('2026-01-01T00:00:00Z'), 120)
+  assert.ok(signed?.startsWith('https://acct.r2.cloudflarestorage.com/bucket/bank/imej-potong/edu/3428%2310.jpg?'))
+  assert.ok(signed?.includes('X-Amz-Expires=120'))
+  assert.ok(signed?.includes('X-Amz-SignedHeaders=host'))
+  assert.ok(signed?.includes('&X-Amz-Signature='))
+  assert.equal(signedR2GetUrl('', new Date()), null)
+  assert.equal(signedR2GetUrl(null), null)
+  delete process.env.R2_ACCESS_KEY_ID
+  assert.equal(signedR2GetUrl('x'), null)
+  if (prev.id === undefined) delete process.env.R2_ACCESS_KEY_ID; else process.env.R2_ACCESS_KEY_ID = prev.id
+  if (prev.secret === undefined) delete process.env.R2_SECRET_ACCESS_KEY; else process.env.R2_SECRET_ACCESS_KEY = prev.secret
+  if (prev.bucket === undefined) delete process.env.R2_BUCKET; else process.env.R2_BUCKET = prev.bucket
+  if (prev.acct === undefined) delete process.env.R2_ACCOUNT_ID; else process.env.R2_ACCOUNT_ID = prev.acct
+  if (prev.ep === undefined) delete process.env.R2_S3_ENDPOINT; else process.env.R2_S3_ENDPOINT = prev.ep
 }
 
 // --- Semakan Kamus Bab ---

@@ -7,6 +7,7 @@ import { ChapterAccordion } from '@/components/chapter-accordion'
 import { JenisPicker, type JenisOpsyen } from '@/components/jenis-picker'
 import { TapisJawapan } from '@/components/tapis-jawapan'
 import { BarLihat } from '@/components/bar-lihat'
+import { fingerprintHeaders } from '@/lib/fingerprint'
 import { StepIndicator } from '@/components/set/step-indicator'
 
 const MIN_BAB = 1
@@ -22,6 +23,7 @@ const JENIS: JenisOpsyen[] = [
 
 export type ChaptersData = {
   counts: Record<string, number>
+  personal?: boolean
 }
 
 export type AccountData = {
@@ -59,7 +61,7 @@ function normalizeChapters(raw: unknown): ChaptersData {
     }
   }
 
-  return { counts }
+  return { counts, personal: Boolean(o.personal) }
 }
 
 type Props = {
@@ -123,7 +125,7 @@ export function ChapterList({ initialChapters, initialAccount }: Props) {
     try {
       const res = await fetch('/api/sets/generate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await fingerprintHeaders()) },
         body: JSON.stringify({
           mode: 'PANTAS',
           jenis,
@@ -160,7 +162,13 @@ export function ChapterList({ initialChapters, initialAccount }: Props) {
       <StepIndicator current={jenis ? 2 : 1} />
 
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_22rem] md:items-start">
-        <ChapterAccordion dipilih={dipilih} setDipilih={setDipilih} max={MAX_BAB} counts={chapters.counts} />
+        <ChapterAccordion
+          dipilih={dipilih}
+          setDipilih={setDipilih}
+          max={MAX_BAB}
+          counts={chapters.counts}
+          bakiPeribadi={chapters.personal}
+        />
 
         <div className="flex flex-col gap-4">
           <JenisPicker

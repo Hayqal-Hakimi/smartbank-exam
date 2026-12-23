@@ -14,9 +14,10 @@ type Props = {
   setDipilih: (kod: string[]) => void
   max: number
   counts: Record<string, number>
+  bakiPeribadi?: boolean
 }
 
-export function ChapterAccordion({ dipilih, setDipilih, max, counts }: Props) {
+export function ChapterAccordion({ dipilih, setDipilih, max, counts, bakiPeribadi }: Props) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [notisCalon, setNotisCalon] = useState<string | null>(null)
@@ -171,7 +172,7 @@ export function ChapterAccordion({ dipilih, setDipilih, max, counts }: Props) {
                     <span className="w-12 shrink-0 text-xs font-semibold whitespace-nowrap tabular-nums">{c.kod}</span>
                     <span className={cn('min-w-0 flex-1 leading-snug', checked && 'text-primary')}>{c.nama}</span>
                     <span className={cn('shrink-0 text-xs tabular-nums', checked ? 'text-primary' : 'text-muted')}>
-                      {`${count} soalan`}
+                      {`${count} ${bakiPeribadi ? 'baki' : 'soalan'}`}
                     </span>
                   </label>
                 )

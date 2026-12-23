@@ -13,9 +13,10 @@ type Props = {
   jawapan: Exclude<JenisJawapan, 'tiada'>
   jawapanHuruf?: string | null
   skemaUrl?: string | null
+  watermark?: string
 }
 
-export function AnswerSheet({ kertas, jenis, jawapan, jawapanHuruf, skemaUrl }: Props) {
+export function AnswerSheet({ kertas, jenis, jawapan, jawapanHuruf, skemaUrl, watermark }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const label = jawapan === 'ada_skema' ? 'Lihat skema jawapan' : 'Lihat cadangan jawapan'
   const title = jawapan === 'ada_skema' ? 'Skema jawapan' : 'Cadangan jawapan'
@@ -63,6 +64,7 @@ export function AnswerSheet({ kertas, jenis, jawapan, jawapanHuruf, skemaUrl }: 
               <ZoomableImage
                 src={skemaUrl}
                 alt={`Skema jawapan ${kertas}`}
+                watermark={watermark}
                 className="w-full rounded-md border bg-surface object-contain"
               />
             ) : (

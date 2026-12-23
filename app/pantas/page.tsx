@@ -29,6 +29,8 @@ export default async function PantasPage({ searchParams }: Props) {
   const session = await auth()
   if (!session?.user?.id) redirect('/akaun')
 
+  const watermark = session.user.email ?? session.user.name ?? 'SmartBank Study'
+
   const generatedSet = await prisma.generatedSet.findFirst({
     where: { id: setId, userId: session.user.id },
     include: {
@@ -59,6 +61,12 @@ export default async function PantasPage({ searchParams }: Props) {
         title="Soalan anda"
         description={`${items.length} soalan ${NAMA_JENIS[generatedSet.jenis]} daripada ${generatedSet.babKod.length} bab · ${generatedSet.jumlahMarkah} markah.`}
       />
+
+      {generatedSet.notaTambahan && (
+        <p className="rounded-lg border border-primary/30 bg-accent px-3 py-2 text-xs font-medium text-primary">
+          {generatedSet.notaTambahan}
+        </p>
+      )}
 
       <p className="flex flex-wrap items-center gap-1">
         {generatedSet.babKod.map((k) => (
@@ -94,10 +102,11 @@ export default async function PantasPage({ searchParams }: Props) {
                 babSampingan: item.question.babSampingan,
                 markah: item.question.markah,
                 jawapanStatus: item.question.jawapanStatus,
-                imejKey: item.question.imejKey,
+                adaImej: Boolean(item.question.imejKey),
                 bercampur: item.question.bercampur,
               }}
               query={`?setId=${encodeURIComponent(generatedSet.id)}`}
+              watermark={watermark}
             />
           </li>
         ))}
@@ -120,8 +129,7 @@ export default async function PantasPage({ searchParams }: Props) {
             markah: item.question.markah,
             jawapanStatus: item.question.jawapanStatus,
             jawapanHuruf: item.question.jawapanHuruf,
-            imejKey: item.question.imejKey,
-            skemaKey: item.question.skemaKey,
+            adaSkema: Boolean(item.question.skemaKey),
           })),
         }}
       />

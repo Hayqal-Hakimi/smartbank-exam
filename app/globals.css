@@ -85,3 +85,30 @@
     outline-offset: 2px;
   }
 }
+
+
+/* Lindung imej soalan/skema daripada drag & simpan mudah (overlay skrin sahaja). */
+.imej-lindungi img,
+img.imej-lindungi {
+  -webkit-user-drag: none;
+  user-drag: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.imej-watermark {
+  -webkit-user-drag: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+.pswp__img {
+  -webkit-user-drag: none;
+  user-drag: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.pswp .pswp__img--placeholder,
+.pswp .pswp__img {
+  -webkit-user-select: none;
+  user-select: none;
+}

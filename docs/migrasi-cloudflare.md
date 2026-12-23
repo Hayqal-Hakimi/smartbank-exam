@@ -7,7 +7,7 @@ Sasaran: pindah dari Vercel (https://smartbank-exam.vercel.app) ke Cloudflare Wo
 
 - Next.js `16.4.6` (App Router), React 19, TypeScript; Prisma `6.19.3` (`prisma-client-js`); NextAuth `5.0.0-beta.32` + `@auth/prisma-adapter`.
 - DB: Neon Postgres 18, region Singapore (`ap-southeast-1`), `DATABASE_URL` ada `schema=app`; 12 jadual skema `app`; `public.unit` rujukan (jangan sentuh).
-- Imej: R2 `smartbank-study` awam melalui `r2.dev` (`NEXT_PUBLIC_R2_BASE_URL`); tiada Vercel Blob/KV digunakan.
+- Imej: bucket R2 `smartbank-study` peribadi; aplikasi proksikan melalui `/api/imej/[id]` dengan URL bertandatangan pendek (`R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`); tiada Vercel Blob/KV digunakan.
 - PDF: dijana dalam pelayar (`lib/pdf-browser.ts`), pelayan hanya menolak kuota di `/api/sets/[id]/pdf`.
 - Auth: Google OAuth + Prisma adapter; cookie sesi `__Secure-authjs.session-token` di HTTPS; `app/akaun/actions.ts` guna server action `signIn`/`signOut`.
 - Vercel khusus: `vercel.json` (`regions: ["sin1"]`), `@vercel/analytics` dalam `app/layout.tsx`; kedua-duanya bukan kebergantungan teras.
@@ -43,7 +43,8 @@ Sasaran: pindah dari Vercel (https://smartbank-exam.vercel.app) ke Cloudflare Wo
 | `DATABASE_URL` | Secret (`wrangler secret put`) | Nilai **tanpa petikan**, ada `schema=app`. Sahkan adapter menghormati `schema=app` (ujian `SELECT current_schema()`); jika tidak, guna `search_path`/kualifikasi skema `app`. |
 | `AUTH_SECRET` | Secret | Nilai sama atau baharu (sesi lama akan tamat jika tukar). |
 | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Secret | Salin dari `~/.config/smartbank/google-oauth.env` tanpa papar. |
-| `NEXT_PUBLIC_R2_BASE_URL` | Var/secret build-time | `NEXT_PUBLIC_*` dibakar semasa `cf:build`; mesti ada dalam env shell semasa build, bukan hanya runtime. |
+| `R2_ACCOUNT_ID`, `R2_BUCKET` | Var | Akaun dan nama bucket R2 (`smartbank-study`). |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Secret | Kredensial R2 untuk pre-sign URL; jangan dedahkan ke klien atau log. |
 | `AUTH_TRUST_HOST` | Var = `true` | Diperlukan di belakang domain Workers/`workers.dev`. |
 | `ADMIN_EMAILS` | Var | E-mel admin (Hayqal). |
 | `RM10_PDF_LIMIT`, `NEXT_PUBLIC_PAYMENT_HINT` | Var (pilihan) | Ada default dalam `lib/config.ts`; hanya jika override. |
@@ -90,7 +91,7 @@ Jangan simpan rahsia dalam `wrangler.jsonc` atau repo. Untuk `wrangler dev` temp
 | R2 | `PrismaNeon` + transaksi interaktif di workerd (WebSocket/timeout) | Jana set/bayar gagal | Uji transaksi `lib/quota.ts` di staging; guna mod WebSocket; kekalkan `maxWait 10s`/`timeout 20s`; semak had CPU/masa Workers. |
 | R3 | `schema=app` tidak dihormati adapter | Query `public`/jadual tidak dijumpai | Uji `current_schema()`; jika gagal, set `search_path` atau kualifikasi `app.` dalam schema/adapter. |
 | R4 | Perbezaan versi API `PrismaNeon` (objek vs `Pool`) | Ralat jenis/runtime | Semak dokumentasi pakej yang dipasang; kunci versi sama dengan `@prisma/client` 6.19.3. |
-| R5 | `NEXT_PUBLIC_R2_BASE_URL` tiada masa build | Imej 404 | Eksport env sebelum `cf:build`; uji imej di `/set/hasil`. |
+| R5 | Kredensial R2 tiada semasa runtime | Imej 503 | Tetapkan `R2_*` sebagai secret/vars Workers; uji imej di `/set/hasil`. |
 | R6 | Had Workers Free (100k req/hari; CPU) | 429/1102 bila ramai pelajar | Pantau metrik; Workers Paid $5/bulan jika perlu (kos-sedar, sahkan dengan Hayqal). |
 | R7 | Prisma engine tidak dijana semasa build CF | `PrismaClientInitializationError` | Tambah `prisma generate` dalam `postinstall`/`cf:build`; uji di CI/CLI bersih. |
 

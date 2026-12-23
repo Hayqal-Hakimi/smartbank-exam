@@ -9,11 +9,14 @@ export async function getRequestMeta() {
   const hdrs = await headers()
   const existingToken = cookieStore.get(APP_CONFIG.deviceCookieName)?.value ?? null
   const deviceToken = existingToken || crypto.randomUUID()
+  const fpRaw = hdrs.get('x-sb-fingerprint')?.trim().toLowerCase() ?? null
+  const fingerprint = fpRaw && /^[a-f0-9]{16,64}$/.test(fpRaw) ? fpRaw : null
   return {
     deviceToken,
     isNewDeviceCookie: !existingToken,
     userAgent: hdrs.get('user-agent'),
     ipAddress: getClientIp(hdrs),
+    fingerprint,
   }
 }
 

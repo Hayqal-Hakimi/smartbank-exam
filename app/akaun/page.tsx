@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { cookies } from 'next/headers'
 import { auth, isGoogleAuthConfigured } from '@/auth'
 import { APP_CONFIG, PAYMENT_INFO, PLAN_POLICIES } from '@/lib/config'
 import { prisma } from '@/lib/prisma'
@@ -50,8 +51,10 @@ export default async function AkaunPage() {
     )
   }
 
+  const cookieStore = await cookies()
+  const deviceToken = cookieStore.get(APP_CONFIG.deviceCookieName)?.value ?? null
   const [quota, devices, savedSets, payments] = await Promise.all([
-    getUserQuotaStatus(session.user.id),
+    getUserQuotaStatus(session.user.id, new Date(), { deviceToken }),
     prisma.userDevice.findMany({
       where: { userId: session.user.id },
       orderBy: { lastSeenAt: 'desc' },

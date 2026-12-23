@@ -47,6 +47,8 @@ export default async function SetResultPage({ searchParams }: Props) {
 
   if (!generatedSet) redirect('/set')
 
+  const watermark = session.user.email ?? session.user.name ?? 'SmartBank Study'
+
   const effectivePlan = dbUser
     ? getEffectivePlan(dbUser.plan, dbUser.planExpiresAt)
     : 'PERCUMA'
@@ -109,10 +111,11 @@ export default async function SetResultPage({ searchParams }: Props) {
                 babSampingan: item.question.babSampingan,
                 markah: item.question.markah,
                 jawapanStatus: item.question.jawapanStatus,
-                imejKey: item.question.imejKey,
+                adaImej: Boolean(item.question.imejKey),
                 bercampur: item.question.bercampur,
               }}
               query={`?setId=${encodeURIComponent(generatedSet.id)}`}
+              watermark={watermark}
             />
           </li>
         ))}
@@ -138,8 +141,7 @@ export default async function SetResultPage({ searchParams }: Props) {
             markah: item.question.markah,
             jawapanStatus: item.question.jawapanStatus,
             jawapanHuruf: item.question.jawapanHuruf,
-            imejKey: item.question.imejKey,
-            skemaKey: item.question.skemaKey,
+            adaSkema: Boolean(item.question.skemaKey),
           })),
         }}
       />

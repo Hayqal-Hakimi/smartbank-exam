@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { buttonVariants } from '@/components/ui/button'
@@ -16,12 +16,14 @@ export function ZoomableImage({
   className,
   hintClassName,
   pecahan,
+  watermark,
 }: {
   src: string
   alt: string
   className?: string
   hintClassName?: string
   pecahan?: PecahanImej | null
+  watermark?: string
 }) {
   const totalSegmen = pecahan ? pecahan.cuts.length - 1 : 0
   const [segmen, setSegmen] = useState(0)
@@ -31,6 +33,21 @@ export function ZoomableImage({
   const abaikanKlik = useRef(false)
   const membuka = useRef(false)
   const tombolRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    const blockIfImage = (event: Event) => {
+      const target = event.target
+      if (target instanceof HTMLImageElement && target.closest('.imej-lindungi, .pswp')) {
+        event.preventDefault()
+      }
+    }
+    document.addEventListener('contextmenu', blockIfImage)
+    document.addEventListener('dragstart', blockIfImage)
+    return () => {
+      document.removeEventListener('contextmenu', blockIfImage)
+      document.removeEventListener('dragstart', blockIfImage)
+    }
+  }, [])
 
   const pecahanAktif = pecahan && totalSegmen > 1 ? pecahan : null
   const mula = pecahanAktif ? pecahanAktif.cuts[segmen] : 0
@@ -114,8 +131,9 @@ export function ZoomableImage({
       onPointerCancel={() => {
         sentuh.current = null
       }}
+      onContextMenu={(event) => event.preventDefault()}
       style={pecahanAktif ? { touchAction: 'pan-y' } : undefined}
-      className="group relative block w-full cursor-zoom-in rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      className="imej-lindungi group relative block w-full cursor-zoom-in rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       aria-label={`${alt} — ketik untuk buka dalam paparan penuh dan zoom`}
     >
       {failed ? (
@@ -131,7 +149,7 @@ export function ZoomableImage({
             src={src}
             alt={alt}
             draggable={false}
-            className="pointer-events-none absolute top-0 left-0 block w-full max-w-none select-none"
+            className="imej-lindungi pointer-events-none absolute top-0 left-0 block w-full max-w-none select-none"
             style={{ transform: `translateY(-${mula * 100}%)` }}
             onLoad={(event) => {
               const img = event.currentTarget
@@ -145,7 +163,8 @@ export function ZoomableImage({
         <img
           src={src}
           alt={alt}
-          className={cn('block', className)}
+          draggable={false}
+          className={cn('imej-lindungi block select-none', className)}
           onLoad={(event) => {
             const img = event.currentTarget
             setNatural({ w: img.naturalWidth, h: img.naturalHeight })
@@ -153,6 +172,21 @@ export function ZoomableImage({
           }}
           onError={() => setFailed(true)}
         />
+      )}
+      {watermark && !failed && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 flex flex-wrap content-center items-center justify-center gap-x-8 gap-y-10 overflow-hidden select-none"
+        >
+          {Array.from({ length: 12 }).map((_, i) => (
+            <span
+              key={i}
+              className="imej-watermark -rotate-[24deg] text-[11px] font-semibold tracking-wide whitespace-nowrap text-text/20"
+            >
+              {watermark}
+            </span>
+          ))}
+        </span>
       )}
       <span
         className={cn(

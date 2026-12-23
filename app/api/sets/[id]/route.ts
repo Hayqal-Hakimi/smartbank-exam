@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { handleApiError } from '@/lib/api-helpers'
 import { prisma } from '@/lib/prisma'
-import { buildR2Url } from '@/lib/r2'
+import { buildImejUrl } from '@/lib/r2'
 
 export async function GET(
   _request: Request,
@@ -39,8 +39,8 @@ export async function GET(
       ...generatedSet,
       items: generatedSet.items.map((item) => ({
         ...item,
-        imejUrl: buildR2Url(item.question.imejKey),
-        skemaUrl: buildR2Url(item.question.skemaKey),
+        imejUrl: item.question.imejKey ? buildImejUrl(item.question.id, 'soalan', generatedSet.id) : null,
+        skemaUrl: item.question.skemaKey ? buildImejUrl(item.question.id, 'skema', generatedSet.id) : null,
       })),
     }
 

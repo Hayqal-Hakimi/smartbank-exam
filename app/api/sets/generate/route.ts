@@ -61,14 +61,23 @@ export async function POST(request: NextRequest) {
         userId,
         action: data.mode === 'PANTAS' ? 'PANTAS_GENERATED' : 'SET_GENERATED',
         deviceToken: meta.deviceToken,
+        fingerprint: meta.fingerprint,
         userAgent: meta.userAgent,
         ipAddress: meta.ipAddress,
       },
       async (tx) => {
+        // Anti-ulang: soalan yang pernah masuk mana-mana set pengguna tidak ditawarkan semula.
+        const seen = await tx.generatedSetItem.findMany({
+          where: { generatedSet: { userId } },
+          select: { questionId: true },
+          distinct: ['questionId'],
+        })
+        const seenIds = seen.map((s) => s.questionId)
         const candidates = await tx.question.findMany({
           where: {
             aktif: true,
             babUtama: { in: data.bab },
+            ...(seenIds.length > 0 ? { id: { notIn: seenIds } } : {}),
             ...(data.jenis !== 'campur' ? { jenis: data.jenis } : {}),
             ...(data.hanyaSkema ? { jawapanStatus: 'ada_skema' as const } : {}),
           },
@@ -81,6 +90,14 @@ export async function POST(request: NextRequest) {
           hanyaSkema: data.hanyaSkema,
         })
 
+        if (!selection.stokCukup) {
+          throw new QuotaError(
+            'QUOTA_EXCEEDED',
+            selection.kekurangan ?? 'Baki soalan tidak cukup. Kuota tidak ditolak.',
+            409,
+          )
+        }
+
         if (selection.items.length === 0) {
           throw new QuotaError(
             'QUOTA_EXCEEDED',
@@ -88,6 +105,13 @@ export async function POST(request: NextRequest) {
             404,
           )
         }
+
+        const notaDilangkau =
+          selection.babDilangkau.length > 0
+            ? `Bab ${selection.babDilangkau.join(', ')} tiada baki soalan untuk pilihan ini — dilangkau, slot dialihkan kepada bab lain.`
+            : null
+        const notaTambahan =
+          [selection.notaTambahan, notaDilangkau].filter(Boolean).join(' ') || null
 
         const createdSet = await tx.generatedSet.create({
           data: {
@@ -98,7 +122,7 @@ export async function POST(request: NextRequest) {
             hanyaSkema: data.hanyaSkema,
             sasaranMarkah: selection.sasaranMarkah,
             jumlahMarkah: selection.jumlahMarkah,
-            notaTambahan: selection.notaTambahan,
+            notaTambahan,
             items: {
               create: selection.items.map((question, index) => ({
                 questionId: question.id,

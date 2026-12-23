@@ -1,7 +1,6 @@
 'use client'
 
 import { PDFDocument, PageSizes, StandardFonts, rgb } from 'pdf-lib'
-import { buildR2Url } from '@/lib/r2'
 
 export type PdfQuestionItem = {
   id: string
@@ -13,8 +12,7 @@ export type PdfQuestionItem = {
   markah: number
   jawapanStatus: 'ada_skema' | 'cadangan_sahaja' | 'tiada'
   jawapanHuruf: string | null
-  imejKey: string
-  skemaKey: string | null
+  adaSkema: boolean
 }
 
 export type PdfSetPayload = {
@@ -38,12 +36,16 @@ function triggerDownload(bytes: Uint8Array, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-async function fetchJpgBytes(objectKey: string): Promise<ArrayBuffer> {
-  const url = buildR2Url(objectKey)
-  if (!url) throw new Error('Kunci imej R2 kosong')
-  const res = await fetch(url, { mode: 'cors' })
+async function fetchJpgBytes(
+  questionId: string,
+  jenis: 'soalan' | 'skema',
+  setId: string,
+): Promise<ArrayBuffer> {
+  const res = await fetch(
+    `/api/imej/${encodeURIComponent(questionId)}?jenis=${jenis}&setId=${encodeURIComponent(setId)}&stream=1`,
+  )
   if (!res.ok) {
-    throw new Error(`Gagal muat imej R2 (${res.status})`)
+    throw new Error(`Gagal muat imej (${res.status})`)
   }
   return res.arrayBuffer()
 }
@@ -128,7 +130,7 @@ export async function generateBrowserPdfs(payload: PdfSetPayload): Promise<void>
     page.drawText(header.slice(0, 95), { x: 36, y: height - 32, size: 9, font: fontBold })
 
     try {
-      const jpgBytes = await fetchJpgBytes(item.imejKey)
+      const jpgBytes = await fetchJpgBytes(item.id, 'soalan', payload.id)
       const jpg = await soalanDoc.embedJpg(jpgBytes)
       const dims = jpg.scaleToFit(width - 72, height - 88)
       page.drawImage(jpg, {
@@ -154,7 +156,7 @@ export async function generateBrowserPdfs(payload: PdfSetPayload): Promise<void>
   const sBold = await skemaDoc.embedFont(StandardFonts.HelveticaBold)
 
   const objItems = payload.items.filter((q) => q.jenis === 'objektif' && q.jawapanHuruf)
-  const subjItems = payload.items.filter((q) => q.jenis === 'subjektif' && q.skemaKey)
+  const subjItems = payload.items.filter((q) => q.jenis === 'subjektif' && q.adaSkema)
 
   if (objItems.length > 0 || (objItems.length === 0 && subjItems.length === 0)) {
     let page = skemaDoc.addPage(PageSizes.A4)
@@ -194,7 +196,7 @@ export async function generateBrowserPdfs(payload: PdfSetPayload): Promise<void>
     )
     page.drawText(header.slice(0, 95), { x: 36, y: height - 32, size: 9, font: sBold })
     try {
-      const jpgBytes = await fetchJpgBytes(item.skemaKey!)
+      const jpgBytes = await fetchJpgBytes(item.id, 'skema', payload.id)
       const jpg = await skemaDoc.embedJpg(jpgBytes)
       const dims = jpg.scaleToFit(width - 72, height - 88)
       page.drawImage(jpg, {

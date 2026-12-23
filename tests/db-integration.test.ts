@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { prisma } from '../lib/prisma'
 import { consumeQuotaAndRun, QuotaError, getUserQuotaStatus } from '../lib/quota'
 import { selectQuestionsForSet } from '../lib/set-generator'
-import { buildR2Url } from '../lib/r2'
+import { signedR2GetUrl } from '../lib/r2'
 
 async function main() {
   const testEmail = `ujian-e2e-${Date.now()}@smartbank.local`
@@ -35,11 +35,14 @@ async function main() {
     assert.ok(genSet.items.length > 0)
     assert.ok(genSet.jumlahMarkah >= 100)
 
-    // 3. Uji URL R2 sebenar daripada DB pulangkan HTTP 200
-    const firstUrl = buildR2Url(genSet.items[0]!.imejKey)
-    assert.ok(firstUrl)
-    const r2Resp = await fetch(firstUrl!, { method: 'HEAD' })
-    assert.equal(r2Resp.status, 200)
+    // 3. Kunci imej wujud; signed URL pendek (jika kredensial R2 ada) pulangkan HTTP 200
+    assert.ok(genSet.items[0]!.imejKey)
+    const firstUrl = signedR2GetUrl(genSet.items[0]!.imejKey)
+    if (firstUrl) {
+      const r2Resp = await fetch(firstUrl, { headers: { Range: 'bytes=0-1023' } })
+      assert.ok([200, 206].includes(r2Resp.status))
+      await r2Resp.body?.cancel()
+    }
 
     // 4. PERCUMA: 2 set, 3 Pantas, 3 PDF — kaunter berasingan dan had dicapai
     for (let i = 1; i <= 2; i++) {

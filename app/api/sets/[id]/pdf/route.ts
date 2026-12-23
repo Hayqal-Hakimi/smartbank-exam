@@ -36,6 +36,7 @@ export async function POST(
         userId,
         action: 'PDF_GENERATED',
         deviceToken: meta.deviceToken,
+        fingerprint: meta.fingerprint,
         userAgent: meta.userAgent,
         ipAddress: meta.ipAddress,
       },

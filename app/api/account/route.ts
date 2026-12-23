@@ -3,7 +3,7 @@ import { auth } from '@/auth'
 import { APP_CONFIG, PLAN_POLICIES } from '@/lib/config'
 import { prisma } from '@/lib/prisma'
 import { getUserQuotaStatus } from '@/lib/quota'
-import { handleApiError } from '@/lib/api-helpers'
+import { handleApiError, getRequestMeta } from '@/lib/api-helpers'
 
 export async function GET() {
   try {
@@ -16,8 +16,10 @@ export async function GET() {
     }
 
     const userId = session.user.id
+    const meta = await getRequestMeta()
+    const deviceToken = meta.isNewDeviceCookie ? null : meta.deviceToken
     const [quota, devices, payments, savedSets] = await Promise.all([
-      getUserQuotaStatus(userId),
+      getUserQuotaStatus(userId, new Date(), { deviceToken, fingerprint: meta.fingerprint }),
       prisma.userDevice.findMany({
         where: { userId },
         orderBy: { lastSeenAt: 'desc' },
