@@ -166,7 +166,7 @@ export function AdminPaymentsClient({
       )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_356px] lg:items-start">
-        <section aria-labelledby="permohonan-tajuk" className="flex flex-col gap-3 rounded-lg border bg-surface p-3">
+        <section aria-labelledby="permohonan-tajuk" className="flex min-w-0 flex-col gap-3 rounded-lg border bg-surface p-3">
           <div className="flex flex-col gap-2">
             <h2 id="permohonan-tajuk" className="text-base font-semibold">
               Permohonan Bayaran
@@ -243,7 +243,7 @@ export function AdminPaymentsClient({
           )}
         </section>
 
-        <aside className="flex flex-col gap-3">
+        <aside className="flex min-w-0 flex-col gap-3">
           <section aria-labelledby="notifikasi-tajuk" className="flex flex-col gap-2 rounded-lg border bg-accent p-3">
             <h2 id="notifikasi-tajuk" className="text-sm font-semibold text-primary">
               Notifikasi Telegram
