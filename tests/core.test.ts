@@ -5,6 +5,7 @@ import { searchChapterKeywords } from '../lib/kamus'
 import { isQuestionEligible, selectQuestionsForSet, type QuestionCandidate } from '../lib/set-generator'
 import { zumAwalLebarPenuh } from '../lib/imej-zum'
 import { formatWaktuMY } from '../lib/format'
+import { pickCutRow } from '../lib/pdf-browser'
 import { formatAdminPaymentDm, signQrToken, verifyQrToken } from '../lib/telegram'
 
 const NOW = new Date('2026-12-23T12:00:00.000Z')
@@ -403,4 +404,25 @@ const hoursAhead = (h: number) => new Date(NOW.getTime() + h * 3600 * 1000)
   assert.ok(dm.includes('Dihantar: 24 Dis 2026, 2:15 petang'))
 }
 
-console.log('Semua ujian unit teras (kuota tetap 3 pelan, R2, kamus, bab, set-generator, zum) LULUS!')
+// --- PDF: potong imej soalan pada jalur putih ---
+{
+  const scale = 523.28 / 1530
+  const pageHeight = 841.89
+  // Band besar dekat had halaman diutamakan.
+  assert.equal(pickCutRow([{ start: 1500, end: 1810 }], 0, 2186, scale, pageHeight), 1810)
+  // Band melintasi had → potong tepat pada had (masih dalam jalur putih).
+  assert.equal(pickCutRow([{ start: 2177, end: 2198 }], 0, 2186, scale, pageHeight), 2186)
+  // Tiada band langsung → fallback ke had halaman.
+  assert.equal(pickCutRow([], 0, 2186, scale, pageHeight), 2186)
+  // Band yang memberi slice < 60pt diabaikan.
+  assert.equal(pickCutRow([{ start: 40, end: 60 }], 0, 2186, scale, pageHeight), 2186)
+  // Ambang slice pertama 180pt: band 154pt ditolak, tetapi diterima untuk sambungan.
+  assert.equal(pickCutRow([{ start: 400, end: 450 }], 0, 2186, scale, pageHeight, 180), 2186)
+  assert.equal(pickCutRow([{ start: 400, end: 450 }], 0, 2186, scale, pageHeight), 450)
+  // Band kecil jauh dari had masih dipilih berbanding potong di tengah kandungan.
+  assert.equal(pickCutRow([{ start: 1000, end: 1010 }], 0, 2186, scale, pageHeight), 1010)
+  // Band sebelum sourceY diabaikan.
+  assert.equal(pickCutRow([{ start: 1000, end: 1010 }], 1500, 4000, scale, pageHeight), 4000)
+}
+
+console.log('Semua ujian unit teras (kuota tetap 3 pelan, R2, kamus, bab, set-generator, zum, PDF) LULUS!')

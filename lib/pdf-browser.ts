@@ -60,13 +60,50 @@ const MARGIN_BOTTOM = 36
 const HEADER_LINE = 14
 const QUESTION_GAP = 14
 const MIN_SLICE_HEIGHT = 60
+const MIN_FIRST_SLICE_HEIGHT = 180
 const SLICE_JPEG_QUALITY = 0.9
+const BAND_SCAN_WIDTH = 300
+const BAND_DARK_LUMINANCE = 200
+const BAND_DARK_RATIO = 0.005
+const BAND_MIN_HEIGHT_PX = 8
+const PREFERRED_BAND_PT = 20
+const PREFERRED_BAND_SLACK = 0.2
+
+export type BlankBand = { start: number; end: number }
+
+/** Pilih titik potong pada jalur putih; utamakan jurang besar berhampiran had halaman. */
+export function pickCutRow(
+  bands: BlankBand[],
+  sourceY: number,
+  limit: number,
+  scale: number,
+  pageHeightPt: number,
+  minSlicePt = MIN_SLICE_HEIGHT,
+): number {
+  let preferred = -1
+  let any = -1
+  const slackPt = pageHeightPt * PREFERRED_BAND_SLACK
+  for (const band of bands) {
+    if (band.end <= sourceY) continue
+    if (band.start >= limit) break
+    const cut = Math.min(band.end, limit)
+    if (cut <= sourceY) continue
+    if ((cut - sourceY) * scale < minSlicePt) continue
+    if (cut > any) any = cut
+    if ((band.end - band.start) * scale >= PREFERRED_BAND_PT && (limit - cut) * scale <= slackPt) {
+      if (cut > preferred) preferred = cut
+    }
+  }
+  if (preferred >= 0) return preferred
+  return any >= 0 ? any : limit
+}
 
 type FlowState = {
   doc: PDFDocument
   font: PDFFont
   fontBold: PDFFont
   page: PDFPage | null
+  pageHeight: number
   y: number
   contentWidth: number
 }
@@ -74,6 +111,7 @@ type FlowState = {
 function startFlowPage(flow: FlowState) {
   flow.page = flow.doc.addPage(PageSizes.A4)
   const { width, height } = flow.page.getSize()
+  flow.pageHeight = height
   flow.contentWidth = width - MARGIN_X * 2
   flow.y = height - MARGIN_TOP
 }
@@ -101,26 +139,102 @@ function drawFlowHeader(flow: FlowState, label: string) {
   flow.y -= HEADER_LINE
 }
 
-/** Lukis imej JPG penuh lebar halaman; potong sambung ke halaman seterusnya bila ruang habis. */
+/** Cari jalur mendatar hampir putih pada imej (dikurangkan ke BAND_SCAN_WIDTH untuk laju). */
+function detectBlankBands(bitmap: ImageBitmap): BlankBand[] {
+  const scanWidth = Math.min(BAND_SCAN_WIDTH, bitmap.width)
+  const scanHeight = Math.max(1, Math.round((bitmap.height * scanWidth) / bitmap.width))
+  const canvas = document.createElement('canvas')
+  canvas.width = scanWidth
+  canvas.height = scanHeight
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) throw new Error('Canvas tidak tersedia')
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, scanWidth, scanHeight)
+  ctx.drawImage(bitmap, 0, 0, scanWidth, scanHeight)
+  const { data } = ctx.getImageData(0, 0, scanWidth, scanHeight)
+  const maxDark = Math.floor(scanWidth * BAND_DARK_RATIO)
+  const rowsToSource = bitmap.height / scanHeight
+  const bands: BlankBand[] = []
+  let start = -1
+  for (let y = 0; y <= scanHeight; y++) {
+    let blank = false
+    if (y < scanHeight) {
+      let dark = 0
+      for (let x = 0; x < scanWidth; x++) {
+        const i = (y * scanWidth + x) * 4
+        const lum = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114
+        if (lum < BAND_DARK_LUMINANCE) {
+          dark++
+          if (dark > maxDark) break
+        }
+      }
+      blank = dark <= maxDark
+    }
+    if (blank) {
+      if (start < 0) start = y
+    } else if (start >= 0) {
+      const a = Math.round(start * rowsToSource)
+      const b = Math.round(y * rowsToSource)
+      if (b - a >= BAND_MIN_HEIGHT_PX) bands.push({ start: a, end: b })
+      start = -1
+    }
+  }
+  return bands
+}
+
+/** Lukis imej JPG penuh lebar halaman; potong sambung ke halaman seterusnya pada jalur putih. */
 async function drawJpgFlow(flow: FlowState, jpgBytes: ArrayBuffer, label: string) {
-  drawFlowHeader(flow, label)
   const bitmap = await createImageBitmap(new Blob([jpgBytes], { type: 'image/jpeg' }))
   try {
+    if (!flow.page) startFlowPage(flow)
     const scale = flow.contentWidth / bitmap.width
+    const drawnHeight = bitmap.height * scale
+    const fullHeight = flow.pageHeight - MARGIN_TOP - MARGIN_BOTTOM
+    const fitsPage = HEADER_LINE + drawnHeight <= fullHeight
+
+    if (fitsPage) {
+      if (flow.y - MARGIN_BOTTOM - HEADER_LINE < drawnHeight) startFlowPage(flow)
+    } else if (flow.y - MARGIN_BOTTOM - HEADER_LINE < MIN_FIRST_SLICE_HEIGHT) {
+      startFlowPage(flow)
+    }
+
+    const bands = fitsPage ? [] : detectBlankBands(bitmap)
+    if (!fitsPage) {
+      const firstAvail = flow.y - MARGIN_BOTTOM - HEADER_LINE
+      if (firstAvail + 1e-6 < fullHeight - HEADER_LINE) {
+        const limitPx = Math.floor(firstAvail / scale)
+        const cut = pickCutRow(bands, 0, limitPx, scale, flow.pageHeight, MIN_FIRST_SLICE_HEIGHT)
+        const onBand = bands.some((b) => cut >= b.start && cut <= b.end)
+        if (!onBand) startFlowPage(flow)
+      }
+    }
     const canvas = document.createElement('canvas')
     canvas.width = bitmap.width
     const ctx = canvas.getContext('2d')
     if (!ctx) throw new Error('Canvas tidak tersedia')
 
     let sourceY = 0
+    let first = true
     while (sourceY < bitmap.height) {
-      let available = flow.y - MARGIN_BOTTOM
-      if (!flow.page || available < Math.min(MIN_SLICE_HEIGHT, (bitmap.height - sourceY) * scale)) {
-        startFlowPage(flow)
-        available = flow.y - MARGIN_BOTTOM
-      }
+      const available = flow.y - MARGIN_BOTTOM - (first ? HEADER_LINE : 0)
       const remainingPx = bitmap.height - sourceY
-      const slicePx = Math.max(1, Math.min(remainingPx, Math.floor(available / scale)))
+      let slicePx = remainingPx
+      if (remainingPx * scale > available + 1e-6) {
+        const limitPx = sourceY + Math.floor(available / scale)
+        const cut = pickCutRow(
+          bands,
+          sourceY,
+          limitPx,
+          scale,
+          flow.pageHeight,
+          first ? MIN_FIRST_SLICE_HEIGHT : MIN_SLICE_HEIGHT,
+        )
+        slicePx = Math.max(1, cut - sourceY)
+      }
+
+      if (first) drawFlowHeader(flow, label)
       canvas.height = slicePx
       ctx.fillStyle = '#fff'
       ctx.fillRect(0, 0, canvas.width, canvas.height)
@@ -136,11 +250,13 @@ async function drawJpgFlow(flow: FlowState, jpgBytes: ArrayBuffer, label: string
       })
       flow.y -= drawHeight
       sourceY += slicePx
+      first = false
+      if (sourceY < bitmap.height) startFlowPage(flow)
     }
+    flow.y -= QUESTION_GAP
   } finally {
     bitmap.close()
   }
-  flow.y -= QUESTION_GAP
 }
 
 export async function generateBrowserPdfs(payload: PdfSetPayload): Promise<void> {
@@ -210,7 +326,7 @@ export async function generateBrowserPdfs(payload: PdfSetPayload): Promise<void>
     })
   }
 
-  const soalanFlow: FlowState = { doc: soalanDoc, font, fontBold, page: null, y: 0, contentWidth: 0 }
+  const soalanFlow: FlowState = { doc: soalanDoc, font, fontBold, page: null, pageHeight: 0, y: 0, contentWidth: 0 }
   for (const item of payload.items) {
     const header = safeAscii(
       `Soalan ${item.turutan} | ${item.babUtama} | ${item.jenis === 'objektif' ? 'Objektif (1 markah)' : `${item.markah} markah`} | ${item.paparanKertas}${item.nomborSoalan ? ` #${item.nomborSoalan}` : ''}`,
@@ -269,7 +385,7 @@ export async function generateBrowserPdfs(payload: PdfSetPayload): Promise<void>
     }
   }
 
-  const skemaFlow: FlowState = { doc: skemaDoc, font: sFont, fontBold: sBold, page: null, y: 0, contentWidth: 0 }
+  const skemaFlow: FlowState = { doc: skemaDoc, font: sFont, fontBold: sBold, page: null, pageHeight: 0, y: 0, contentWidth: 0 }
   for (const item of subjItems) {
     const header = safeAscii(
       `Skema Soalan ${item.turutan} | ${item.babUtama} | ${item.paparanKertas}${item.nomborSoalan ? ` #${item.nomborSoalan}` : ''}`,
