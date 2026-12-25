@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import { MorphLink } from '@/components/morph-link'
 import { PageTitle } from '@/components/shared'
 import { CHAPTERS } from '@/lib/chapters'
 import { getChapterCounts } from '@/lib/initial-data'
@@ -54,7 +54,7 @@ export default async function Page() {
         </div>
 
         <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
-          {subjek.map((s) => {
+          {subjek.map((s, i) => {
             const tersedia = Boolean(s.href)
             const isi = (
               <>
@@ -62,7 +62,7 @@ export default async function Page() {
                   aria-hidden="true"
                   className={cn(
                     'flex size-10 items-center justify-center rounded-lg font-bold',
-                    s.kod.length >= 5 ? 'text-[10px]' : 'text-xs',
+                    s.kod.length >= 5 ? 'text-[11px]' : 'text-xs',
                     tersedia ? 'bg-primary text-primary-fg' : 'bg-surface-2 text-muted',
                   )}
                 >
@@ -88,14 +88,19 @@ export default async function Page() {
             )
 
             return (
-              <li key={s.kod} className="flex">
+              <li
+                key={s.kod}
+                className="motion-masuk flex"
+                style={{ animationDelay: `${Math.min(i * 30, 60)}ms` }}
+              >
                 {s.href ? (
-                  <Link
+                  <MorphLink
                     href={s.href}
-                    className="flex min-h-[140px] w-full flex-col rounded-xl border-2 border-primary bg-accent p-3 transition-colors duration-150 hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    morph="matematik"
+                    className="vt-matematik-kad flex min-h-[140px] w-full flex-col rounded-xl border-2 border-primary bg-accent p-3 transition-[color,background-color,border-color,transform] duration-150 hover:bg-primary/10 motion-safe:active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
                     {isi}
-                  </Link>
+                  </MorphLink>
                 ) : (
                   <div className="flex min-h-[140px] w-full flex-col rounded-xl border bg-surface p-3">
                     {isi}

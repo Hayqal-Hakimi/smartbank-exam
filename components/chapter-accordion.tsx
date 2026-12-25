@@ -7,7 +7,7 @@ import { searchChapterKeywords } from '@/lib/kamus'
 import { ChapterChip } from '@/components/shared'
 import { cn } from '@/lib/utils'
 
-const NOTIS_CALON = 'Kata kunci tiada dalam kamus bab — direkod sebagai calon baharu.'
+const NOTIS_CALON = 'Kata kunci tiada dalam kamus bab. Ia direkod sebagai calon baharu.'
 
 type Props = {
   dipilih: string[]
@@ -19,11 +19,19 @@ type Props = {
 
 export function ChapterAccordion({ dipilih, setDipilih, max, counts, bakiPeribadi }: Props) {
   const [open, setOpen] = useState(false)
+  const [render, setRender] = useState(false)
   const [query, setQuery] = useState('')
   const [notisCalon, setNotisCalon] = useState<string | null>(null)
   const dihantarRef = useRef<Set<string>>(new Set())
 
   const carian = searchChapterKeywords(query)
+
+  useEffect(() => {
+    if (open || !render) return
+    const ms = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 140
+    const timer = window.setTimeout(() => setRender(false), ms)
+    return () => window.clearTimeout(timer)
+  }, [open, render])
 
   const hantarCalon = useCallback((term: string) => {
     if (!term || dihantarRef.current.has(term)) return
@@ -64,8 +72,11 @@ export function ChapterAccordion({ dipilih, setDipilih, max, counts, bakiPeribad
           type="button"
           aria-expanded={open}
           aria-controls="senarai-bab"
-          onClick={() => setOpen((o) => !o)}
-          className="flex min-h-14 w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors duration-150 hover:bg-accent"
+          onClick={() => {
+            if (!open) setRender(true)
+            setOpen((o) => !o)
+          }}
+          className="flex min-h-14 w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-[color,background-color,transform] duration-150 hover:bg-accent motion-safe:active:scale-[0.99] motion-reduce:transition-none"
         >
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="flex items-baseline justify-between gap-2">
@@ -82,13 +93,25 @@ export function ChapterAccordion({ dipilih, setDipilih, max, counts, bakiPeribad
           </span>
           <ChevronDown
             aria-hidden="true"
-            className={cn('size-5 shrink-0 text-muted transition-transform duration-150', open && 'rotate-180')}
+            className={cn(
+              'size-5 shrink-0 text-muted transition-transform duration-150 motion-reduce:transition-none',
+              open && 'rotate-180',
+            )}
           />
         </button>
       </h2>
 
-      {open && (
-        <div id="senarai-bab" className="flex flex-col gap-3 border-t p-2">
+      {render && (
+        <div
+          id="senarai-bab"
+          data-state={open ? 'buka' : 'tutup'}
+          aria-hidden={!open}
+          inert={!open}
+          className={cn(
+            'flex flex-col gap-3 border-t p-2',
+            open ? 'motion-accordion-masuk' : 'motion-accordion-keluar',
+          )}
+        >
           <div className="flex flex-col gap-2 px-1 pt-1">
             <label htmlFor="cari-kata-kunci" className="text-xs font-semibold text-muted">
               Carian kata kunci kamus bab
@@ -126,7 +149,7 @@ export function ChapterAccordion({ dipilih, setDipilih, max, counts, bakiPeribad
                       aria-pressed={checked}
                       title={m.matchedTerms.join(', ')}
                       className={cn(
-                        'inline-flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-left text-xs transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50',
+                        'inline-flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-left text-xs transition-[color,background-color,border-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-safe:active:scale-[0.98] motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50',
                         checked ? 'border-primary bg-accent text-primary' : 'border-border bg-surface text-text hover:border-primary',
                       )}
                     >
@@ -157,7 +180,7 @@ export function ChapterAccordion({ dipilih, setDipilih, max, counts, bakiPeribad
                   <label
                     key={c.kod}
                     className={cn(
-                      'flex min-h-11 items-center gap-3 rounded-md px-2 py-2 text-sm transition-colors duration-150 has-focus-visible:outline-2 has-focus-visible:outline-primary',
+                      'flex min-h-11 items-center gap-3 rounded-md px-2 py-2 text-sm transition-[color,background-color,transform] duration-150 has-focus-visible:outline-2 has-focus-visible:outline-primary motion-safe:active:scale-[0.99] motion-reduce:transition-none',
                       mati ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
                       checked ? 'bg-accent' : !mati && 'hover:bg-surface-2',
                     )}

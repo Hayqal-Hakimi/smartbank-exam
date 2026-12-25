@@ -124,3 +124,107 @@ img.imej-lindungi {
   -webkit-user-select: none;
   user-select: none;
 }
+
+/*
+ * Gerakan: ringan, sekali sahaja, hanya opacity/transform.
+ * Panduan: masuk <= 220ms; reduced-motion mematikan animasi & peralihan.
+ */
+@keyframes masuk-naik {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes masuk-skrin {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes accordion-masuk {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes accordion-keluar {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.motion-masuk {
+  animation: masuk-naik 160ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.motion-skrin {
+  animation: masuk-skrin 160ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.motion-accordion-masuk {
+  animation: accordion-masuk 140ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.motion-accordion-keluar {
+  animation: accordion-keluar 140ms cubic-bezier(0.2, 0, 0, 1) both;
+  pointer-events: none;
+}
+
+/* Morf kad subjek → tajuk halaman (View Transitions API, progresif). */
+.vt-matematik-kad {
+  view-transition-name: matematik;
+}
+.vt-matematik-tajuk {
+  view-transition-name: matematik;
+}
+
+::view-transition-group(matematik) {
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 140ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-masuk,
+  .motion-skrin,
+  .motion-accordion-masuk,
+  .motion-accordion-keluar {
+    animation: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

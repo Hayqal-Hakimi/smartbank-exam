@@ -62,7 +62,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href={tab.href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-semibold transition-colors duration-150',
+                    'inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-semibold transition-[color,background-color,transform] duration-150 motion-safe:active:scale-[0.98] motion-reduce:transition-none',
                     active ? 'bg-accent text-primary' : 'text-muted hover:bg-surface-2 hover:text-text',
                   )}
                 >
@@ -77,7 +77,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             href="/akaun"
             aria-current={onAkaun ? 'page' : undefined}
             className={cn(
-              'inline-flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-semibold transition-colors duration-150 hover:border-primary hover:bg-accent',
+              'inline-flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-semibold transition-[color,background-color,border-color,transform] duration-150 hover:border-primary hover:bg-accent motion-safe:active:scale-[0.98] motion-reduce:transition-none',
               onAkaun ? 'border-primary bg-accent text-primary' : 'border-border bg-surface text-text',
             )}
           >
@@ -107,7 +107,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href={tab.href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'flex min-h-14 flex-1 flex-col items-center justify-center gap-1 rounded-md text-xs font-semibold transition-colors duration-150',
+                    'flex min-h-14 flex-1 flex-col items-center justify-center gap-1 rounded-md text-xs font-semibold transition-[color,background-color,transform] duration-150 motion-safe:active:scale-[0.98] motion-reduce:transition-none',
                     active ? 'bg-accent text-primary' : 'text-muted hover:bg-surface-2 hover:text-text',
                   )}
                 >

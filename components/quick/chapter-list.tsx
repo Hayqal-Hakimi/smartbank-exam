@@ -159,7 +159,11 @@ export function ChapterList({ initialChapters, initialAccount }: Props) {
 
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <PageTitle title="Soalan Pantas" description="Pilih 1–3 bab, pilih jenis soalan, kemudian lihat soalan." />
+      <PageTitle
+        title="Soalan Pantas"
+        description="Pilih 1–3 bab, pilih jenis soalan, kemudian lihat soalan."
+        titleClassName="vt-matematik-tajuk"
+      />
       <StepIndicator current={jenis ? 2 : 1} />
 
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_22rem] md:items-start">

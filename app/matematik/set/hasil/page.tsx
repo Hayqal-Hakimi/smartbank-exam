@@ -62,7 +62,7 @@ export default async function SetResultPage({ searchParams }: Props) {
   const tajuk = `Set ${spesifikasi?.nama ?? generatedSet.jenis} (${generatedSet.babKod.join(', ')})`
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="motion-skrin flex flex-col gap-3">
       <Link
         href="/matematik/set"
         className="-ml-2 inline-flex min-h-11 w-fit items-center gap-1 rounded-md px-2 text-sm font-semibold text-primary transition-colors duration-150 hover:bg-accent"

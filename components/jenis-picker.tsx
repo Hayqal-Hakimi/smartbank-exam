@@ -31,7 +31,7 @@ export function JenisPicker({ tajuk, opsyen, nilai, onPilih, disabled = false, n
           <label
             key={o.value}
             className={cn(
-              'flex min-h-14 items-center gap-3 rounded-md border bg-surface px-3 py-2 transition-colors duration-150 has-checked:border-primary has-checked:bg-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary',
+              'flex min-h-14 items-center gap-3 rounded-md border bg-surface px-3 py-2 transition-[color,background-color,border-color,transform] duration-150 has-checked:border-primary has-checked:bg-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary motion-safe:active:scale-[0.99] motion-reduce:transition-none',
               disabled ? 'cursor-not-allowed' : 'cursor-pointer hover:border-primary',
             )}
           >

@@ -40,7 +40,7 @@ export function QuestionCard({
   return (
     <Link
       href={`/soalan/${encodeURIComponent(question.id)}${query}`}
-      className="flex h-full min-h-24 gap-3 rounded-lg border bg-surface p-3 transition-colors duration-150 hover:border-primary"
+      className="flex h-full min-h-24 gap-3 rounded-lg border bg-surface p-3 transition-[color,background-color,border-color,transform] duration-150 hover:border-primary motion-safe:active:scale-[0.98] motion-reduce:transition-none"
     >
       {imejUrl ? (
         <span className="imej-lindungi relative block aspect-[3/4] w-16 shrink-0 self-start overflow-hidden rounded-md border bg-surface-2">

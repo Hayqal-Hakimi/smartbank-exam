@@ -199,8 +199,8 @@ export function AkaunClient({
       <div className="flex flex-col gap-2">
         {localTest ? (
           <div className="rounded-lg border border-dashed bg-surface p-3 text-xs text-muted">
-            Mod ujian tempatan aktif (localhost sahaja) — pengguna ujian tempatan digunakan, log masuk Google
-            tidak diperlukan dan kuota dikecualikan.
+            Mod ujian tempatan aktif (localhost sahaja). Pengguna ujian tempatan digunakan; log masuk Google tidak
+            diperlukan dan kuota dikecualikan.
           </div>
         ) : authenticated ? (
           <form action={signOutAction}>

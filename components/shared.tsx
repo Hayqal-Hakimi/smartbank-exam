@@ -104,10 +104,18 @@ export function LockNote({ children = 'MAX sahaja', className }: { children?: Re
   )
 }
 
-export function PageTitle({ title, description }: { title: string; description?: string }) {
+export function PageTitle({
+  title,
+  description,
+  titleClassName,
+}: {
+  title: string
+  description?: string
+  titleClassName?: string
+}) {
   return (
     <div className="flex flex-col gap-1">
-      <h1 className="text-xl font-semibold text-balance">{title}</h1>
+      <h1 className={cn('text-xl font-semibold text-balance', titleClassName)}>{title}</h1>
       {description && <p className="text-sm leading-relaxed text-muted text-pretty">{description}</p>}
     </div>
   )
