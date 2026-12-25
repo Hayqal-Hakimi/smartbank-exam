@@ -396,7 +396,6 @@ export function AkaunClient({
         </StepRow>
 
         <StepRow num={2} tajuk="Buka Telegram & terima QR">
-          <p className="text-xs leading-relaxed text-muted">QR dihantar dalam chat bot — tiada QR di web.</p>
           {telegramLinks[selectedPlan] ? (
             <a
               href={telegramLinks[selectedPlan]!}
@@ -441,7 +440,7 @@ export function AkaunClient({
 
             <div className="flex flex-col gap-1">
               <label htmlFor="tempat-transaksi" className="text-xs font-semibold">
-                Tempat transaksi (wajib)
+                Tempat transaksi
               </label>
               <select
                 id="tempat-transaksi"
