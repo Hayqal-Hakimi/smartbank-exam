@@ -1,10 +1,11 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Check, LogOut, Smartphone, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LockNote, SectionHeading } from '@/components/shared'
+import { fingerprintHeaders } from '@/lib/fingerprint'
 import { cn } from '@/lib/utils'
 import { formatWaktuMY } from '@/lib/format'
 import { signInWithGoogle, signOutAction } from '@/app/akaun/actions'
@@ -79,13 +80,14 @@ export function AkaunClient({
   paidPlanDurationDays,
   whatsappUrl,
   user,
-  quota,
+  quota: initialQuota,
   devices: initialDevices,
   maxDevices,
   savedSets: initialSavedSets,
   payments: initialPayments,
   plans,
 }: AccountClientProps) {
+  const [quota, setQuota] = useState(initialQuota)
   const [selectedPlan, setSelectedPlan] = useState<'PRO' | 'MAX'>('MAX')
   const [transactionRef, setTransactionRef] = useState('')
   const [tempat, setTempat] = useState('')
@@ -95,6 +97,21 @@ export function AkaunClient({
   const [payments, setPayments] = useState(initialPayments)
   const [devices, setDevices] = useState(initialDevices)
   const [savedSets, setSavedSets] = useState(initialSavedSets)
+
+  useEffect(() => {
+    if (!authenticated) return
+    let batal = false
+    fingerprintHeaders()
+      .then((headers) => fetch('/api/account', { headers }))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!batal && data?.quota) setQuota(data.quota)
+      })
+      .catch(() => {})
+    return () => {
+      batal = true
+    }
+  }, [authenticated])
 
   async function handlePaymentSubmit(e: React.FormEvent) {
     e.preventDefault()

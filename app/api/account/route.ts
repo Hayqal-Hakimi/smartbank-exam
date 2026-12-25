@@ -3,7 +3,7 @@ import { auth } from '@/auth'
 import { APP_CONFIG, PLAN_POLICIES } from '@/lib/config'
 import { prisma } from '@/lib/prisma'
 import { getUserQuotaStatus } from '@/lib/quota'
-import { handleApiError, getRequestMeta } from '@/lib/api-helpers'
+import { attachDeviceCookie, handleApiError, getRequestMeta } from '@/lib/api-helpers'
 
 export async function GET() {
   try {
@@ -17,7 +17,15 @@ export async function GET() {
 
     const userId = session.user.id
     const meta = await getRequestMeta()
-    const deviceToken = meta.isNewDeviceCookie ? null : meta.deviceToken
+    let deviceToken = meta.deviceToken
+    if (meta.isNewDeviceCookie && meta.fingerprint) {
+      const shared = await prisma.userDevice.findFirst({
+        where: { fingerprint: meta.fingerprint },
+        orderBy: { createdAt: 'asc' },
+        select: { deviceToken: true },
+      })
+      if (shared) deviceToken = shared.deviceToken
+    }
     const [quota, devices, payments, savedSets] = await Promise.all([
       getUserQuotaStatus(userId, new Date(), { deviceToken, fingerprint: meta.fingerprint }),
       prisma.userDevice.findMany({
@@ -35,7 +43,7 @@ export async function GET() {
       }),
     ])
 
-    return NextResponse.json({
+    const res = NextResponse.json({
       authenticated: true,
       user: {
         id: session.user.id,
@@ -50,6 +58,7 @@ export async function GET() {
       savedSets,
       maxDevices: APP_CONFIG.maxDevicesPerUser,
     })
+    return attachDeviceCookie(res, deviceToken, meta.isNewDeviceCookie)
   } catch (err) {
     return handleApiError(err)
   }

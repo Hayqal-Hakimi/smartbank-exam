@@ -91,8 +91,9 @@ export function ChapterList({ initialChapters, initialAccount }: Props) {
         .catch(() => {})
     }
 
-    if (!initialAccount) {
-      fetch('/api/account')
+    if (!initialAccount || initialAccount.authenticated) {
+      fingerprintHeaders()
+        .then((headers) => fetch('/api/account', { headers }))
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (!batal && data) setAccount(data as AccountData)

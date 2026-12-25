@@ -160,6 +160,100 @@ async function main() {
     assert.equal(statusAfterPdf.pdfLimit, null)
     assert.equal(statusAfterPdf.pdfUsed, 6)
 
+    // 7. Kongsi kuota PERCUMA antara 2 akaun pada peranti sama (token atau fingerprint);
+    //    PDF tidak dikongsi; akaun ke-3 disekat DEVICE_CAP_REACHED.
+    {
+      const tag = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`
+      const emails = ['a', 'b', 'c'].map((s) => `ujian-kongsi-${tag}-${s}@smartbank.local`)
+      const signature = {
+        deviceToken: `kongsi-${tag}`,
+        fingerprint: crypto.randomUUID().replaceAll('-', '').padEnd(32, '0').slice(0, 32),
+        ipAddress: '203.0.113.10',
+      }
+      try {
+        const [kongsiA, kongsiB, kongsiC] = await Promise.all(
+          emails.map((email) =>
+            prisma.user.create({
+              data: { email, name: `Ujian Kongsi ${email.slice(-1)}`, plan: 'PERCUMA' },
+            }),
+          ),
+        )
+        const jana = (
+          userId: string,
+          action: 'PANTAS_GENERATED' | 'SET_GENERATED' | 'PDF_GENERATED',
+          deviceToken: string = signature.deviceToken,
+        ) =>
+          consumeQuotaAndRun(
+            {
+              userId,
+              action,
+              deviceToken,
+              fingerprint: signature.fingerprint,
+              ipAddress: signature.ipAddress,
+            },
+            async () => ({ result: 1, refId: `kongsi-${action}` }),
+          )
+
+        for (const action of [
+          'SET_GENERATED',
+          'SET_GENERATED',
+          'PANTAS_GENERATED',
+          'PANTAS_GENERATED',
+        ] as const) {
+          await jana(kongsiA.id, action)
+        }
+
+        const bTanpaPeranti = await getUserQuotaStatus(kongsiB.id)
+        assert.equal(bTanpaPeranti.pantasUsed, 0)
+        assert.equal(bTanpaPeranti.setUsed, 0)
+
+        for (const scope of [
+          { deviceToken: signature.deviceToken },
+          { fingerprint: signature.fingerprint },
+        ]) {
+          const b = await getUserQuotaStatus(kongsiB.id, new Date(), scope)
+          assert.equal(b.pantasUsed, 2)
+          assert.equal(b.pantasRemaining, 1)
+          assert.equal(b.setUsed, 2)
+          assert.equal(b.setRemaining, 0)
+        }
+
+        const { quota: bSelepasPantas } = await jana(kongsiB.id, 'PANTAS_GENERATED')
+        assert.equal(bSelepasPantas.pantasUsed, 3)
+        assert.equal(bSelepasPantas.pantasRemaining, 0)
+        await assert.rejects(
+          () => jana(kongsiB.id, 'PANTAS_GENERATED'),
+          (err: unknown) => err instanceof QuotaError && err.code === 'QUOTA_EXCEEDED',
+        )
+        await assert.rejects(
+          () => jana(kongsiB.id, 'SET_GENERATED'),
+          (err: unknown) => err instanceof QuotaError && err.code === 'QUOTA_EXCEEDED',
+        )
+
+        // PDF akaun A tidak memotong kuota PDF akaun B
+        await jana(kongsiA.id, 'PDF_GENERATED')
+        const bPdf = await getUserQuotaStatus(kongsiB.id, new Date(), {
+          deviceToken: signature.deviceToken,
+          fingerprint: signature.fingerprint,
+        })
+        assert.equal(bPdf.pdfUsed, 0)
+        assert.equal(bPdf.pdfRemaining, 3)
+        const { quota: bSelepasPdf } = await jana(kongsiB.id, 'PDF_GENERATED')
+        assert.equal(bSelepasPdf.pdfUsed, 1)
+
+        // Akaun ke-3 pada peranti sama (walaupun token baharu) disekat; transaksi rollback.
+        await assert.rejects(
+          () => jana(kongsiC.id, 'PANTAS_GENERATED', `kongsi-baharu-${tag}`),
+          (err: unknown) =>
+            err instanceof QuotaError && err.code === 'DEVICE_CAP_REACHED' && err.status === 403,
+        )
+        assert.equal(await prisma.userDevice.count({ where: { userId: kongsiC.id } }), 0)
+        assert.equal(await prisma.usageEvent.count({ where: { userId: kongsiC.id } }), 0)
+      } finally {
+        await prisma.user.deleteMany({ where: { email: { in: emails } } })
+      }
+    }
+
     console.log('Semua ujian integrasi DB Neon + R2 + Kuota + Peranti LULUS!')
   } finally {
     await prisma.user.delete({ where: { id: user.id } })
