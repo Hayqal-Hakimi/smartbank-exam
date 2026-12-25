@@ -7,7 +7,7 @@ import { handleApiError } from '@/lib/api-helpers'
 
 const decisionSchema = z.object({
   decision: z.enum(['APPROVE', 'REJECT']),
-  nota: z.string().optional(),
+  reason: z.string().trim().max(200).optional(),
 })
 
 type RouteContext = { params: Promise<{ id: string }> }
@@ -70,7 +70,7 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
             status: 'APPROVED',
             reviewedBy: reviewer,
             reviewedAt: now,
-            nota: parsed.nota,
+            reviewNote: null,
           },
         })
         await tx.user.update({
@@ -87,7 +87,7 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
           status: 'REJECTED',
           reviewedBy: reviewer,
           reviewedAt: now,
-          nota: parsed.nota,
+          reviewNote: parsed.reason || null,
         },
       })
 

@@ -1,7 +1,14 @@
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers'
 import { auth, isGoogleAuthConfigured } from '@/auth'
-import { APP_CONFIG, PAYMENT_INFO, PLAN_POLICIES } from '@/lib/config'
+import {
+  APP_CONFIG,
+  DONATION_WHATSAPP_NUMBER,
+  PLAN_POLICIES,
+  TRANSACTION_PLACES,
+} from '@/lib/config'
+import { formatRM } from '@/lib/format'
+import { buildPaymentTelegramLinks } from '@/lib/telegram'
 import { prisma } from '@/lib/prisma'
 import { getUserQuotaStatus } from '@/lib/quota'
 import { AkaunClient } from '@/components/akaun/akaun-client'
@@ -10,9 +17,19 @@ export const metadata: Metadata = { title: 'Akaun — SmartBank Study' }
 
 const PLANS = [
   { id: 'PERCUMA' as const, nama: 'Percuma', harga: 'RM0', ciri: PLAN_POLICIES.PERCUMA.features },
-  { id: 'PRO' as const, nama: 'PRO', harga: 'RM5', ciri: PLAN_POLICIES.PRO.features },
-  { id: 'MAX' as const, nama: 'MAX', harga: 'RM8', ciri: PLAN_POLICIES.MAX.features },
+  { id: 'PRO' as const, nama: 'PRO', harga: formatRM(PLAN_POLICIES.PRO.amountSen), ciri: PLAN_POLICIES.PRO.features },
+  { id: 'MAX' as const, nama: 'MAX', harga: formatRM(PLAN_POLICIES.MAX.amountSen), ciri: PLAN_POLICIES.MAX.features },
 ]
+
+const WHATSAPP_DONATION_URL = DONATION_WHATSAPP_NUMBER
+  ? `https://wa.me/${DONATION_WHATSAPP_NUMBER}?text=${encodeURIComponent('Hai, saya berminat untuk menyumbang kepada SmartBank Study.')}`
+  : null
+
+const PAYMENT_PROPS = {
+  transactionPlaces: TRANSACTION_PLACES,
+  paidPlanDurationDays: APP_CONFIG.paidPlanDurationDays,
+  whatsappUrl: WHATSAPP_DONATION_URL,
+} as const
 
 export default async function AkaunPage() {
   const session = await auth()
@@ -23,9 +40,8 @@ export default async function AkaunPage() {
         authenticated={false}
         googleConfigured={isGoogleAuthConfigured}
         localTest={APP_CONFIG.localTest}
-        paymentQrPath={PAYMENT_INFO.qrImagePath}
-        paymentRecipient={PAYMENT_INFO.recipientName}
-        paymentHint={PAYMENT_INFO.accountHint}
+        telegramLinks={{ PRO: null, MAX: null }}
+        {...PAYMENT_PROPS}
         user={null}
         quota={{
           plan: 'PERCUMA',
@@ -69,7 +85,7 @@ export default async function AkaunPage() {
       where: { userId: session.user.id },
       orderBy: { createdAt: 'desc' },
       take: 10,
-      select: { id: true, plan: true, transactionRef: true, status: true, createdAt: true },
+      select: { id: true, plan: true, transactionRef: true, tempat: true, status: true, reviewNote: true, createdAt: true },
     }),
   ])
 
@@ -78,9 +94,8 @@ export default async function AkaunPage() {
       authenticated
       googleConfigured={isGoogleAuthConfigured}
       localTest={APP_CONFIG.localTest}
-      paymentQrPath={PAYMENT_INFO.qrImagePath}
-      paymentRecipient={PAYMENT_INFO.recipientName}
-      paymentHint={PAYMENT_INFO.accountHint}
+      telegramLinks={buildPaymentTelegramLinks(session.user.id)}
+      {...PAYMENT_PROPS}
       user={{
         id: session.user.id,
         name: session.user.name ?? null,

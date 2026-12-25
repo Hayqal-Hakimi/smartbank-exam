@@ -13,8 +13,11 @@ const TABS = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const onAkaun = pathname.startsWith('/akaun')
+  const onAdmin = pathname.startsWith('/admin')
   const modFokus =
     pathname.startsWith('/soalan') || pathname.startsWith('/pantas') || pathname.startsWith('/set/hasil')
+
+  if (onAdmin) return <>{children}</>
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-bg md:max-w-5xl">

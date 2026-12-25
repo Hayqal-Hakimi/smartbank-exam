@@ -27,7 +27,14 @@
   /* Status */
   --ok: #15803d;
   --warn: #92400e;
-  --danger: var(--warn);
+  --danger: #b91c1c;
+  --ok-bg: #dcfce7;
+  --warn-bg: #fef3c7;
+  --danger-bg: #fee2e2;
+
+  /* Warna jenama khusus mockup */
+  --donation: #c20c18;
+  --whatsapp: #128c7e;
 
   --radius: 12px;
   --space-unit: 4px;
@@ -46,6 +53,11 @@
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-danger: var(--danger);
+  --color-ok-bg: var(--ok-bg);
+  --color-warn-bg: var(--warn-bg);
+  --color-danger-bg: var(--danger-bg);
+  --color-donation: var(--donation);
+  --color-whatsapp: var(--whatsapp);
 
   --color-background: var(--bg);
   --color-foreground: var(--text);

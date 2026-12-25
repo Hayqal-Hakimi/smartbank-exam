@@ -1,14 +1,15 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/auth'
-import { PLAN_POLICIES } from '@/lib/config'
+import { PLAN_POLICIES, TRANSACTION_PLACES } from '@/lib/config'
+import { notifyAdminNewPayment } from '@/lib/telegram'
 import { prisma } from '@/lib/prisma'
 import { handleApiError } from '@/lib/api-helpers'
 
 const paymentSchema = z.object({
   plan: z.enum(['PRO', 'MAX']),
   transactionRef: z.string().trim().min(4).max(80),
-  nota: z.string().optional(),
+  tempat: z.enum(TRANSACTION_PLACES),
 })
 
 export async function GET() {
@@ -56,9 +57,19 @@ export async function POST(request: NextRequest) {
         plan: parsed.plan,
         amountSen: PLAN_POLICIES[parsed.plan].amountSen,
         transactionRef: parsed.transactionRef,
-        nota: parsed.nota,
+        tempat: parsed.tempat,
         status: 'PENDING',
       },
+    })
+
+    await notifyAdminNewPayment({
+      plan: parsed.plan,
+      amountSen: payment.amountSen,
+      transactionRef: payment.transactionRef,
+      tempat: parsed.tempat,
+      createdAt: payment.createdAt,
+      userName: session.user.name ?? null,
+      userEmail: session.user.email ?? null,
     })
 
     return NextResponse.json({ payment }, { status: 201 })

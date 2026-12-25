@@ -3,7 +3,8 @@ import type { PlanTier } from '@prisma/client'
 export const APP_CONFIG = {
   maxDevicesPerUser: Number(process.env.MAX_DEVICES_PER_USER || 3),
   maxAccountsPerDevice: Number(process.env.MAX_ACCOUNTS_PER_DEVICE || 2),
-  paidPlanDurationDays: Number(process.env.PAID_PLAN_DURATION_DAYS || 30),
+  paidPlanDurationDays: Number(process.env.PAID_PLAN_DURATION_DAYS || 28),
+  adminStatsWindowDays: Number(process.env.ADMIN_STATS_WINDOW_DAYS || 30),
   deviceCookieName: 'sb_device_id',
   adminEmails: (process.env.ADMIN_EMAILS || '')
     .split(',')
@@ -103,8 +104,25 @@ export const PLAN_POLICIES: Record<PlanTier, PlanPolicy> = {
   },
 }
 
-export const PAYMENT_INFO = {
-  recipientName: process.env.NEXT_PUBLIC_PAYMENT_NAME || 'SmartBank Study (Manual DuitNow / TNG)',
-  accountHint: process.env.NEXT_PUBLIC_PAYMENT_HINT || 'Imbas QR DuitNow / TNG eWallet dan masukkan ID transaksi rujukan.',
-  qrImagePath: process.env.NEXT_PUBLIC_PAYMENT_QR_PATH || '/qr-bayaran.svg',
+export const TRANSACTION_PLACES = [
+  'TNG eWallet',
+  'DuitNow (bank)',
+  'Maybank2u',
+  'CIMB Clicks',
+  'Bank Islam',
+  'Lain-lain',
+] as const
+
+export type TransactionPlace = (typeof TRANSACTION_PLACES)[number]
+
+/** Bot Telegram: QR (webhook) dan DM admin (hantar mesej sahaja). */
+export const TELEGRAM_CONFIG = {
+  qrBotToken: process.env.TELEGRAM_QR_BOT_TOKEN || '',
+  qrBotUsername: (process.env.TELEGRAM_QR_BOT_USERNAME || '').trim().replace(/^@/, ''),
+  qrTokenTtlMinutes: Number(process.env.TELEGRAM_QR_TOKEN_TTL_MINUTES || 30),
+  webhookSecret: process.env.TELEGRAM_WEBHOOK_SECRET || '',
+  adminBotToken: process.env.TELEGRAM_ADMIN_BOT_TOKEN || '',
+  adminChatId: process.env.TELEGRAM_ADMIN_CHAT_ID || '',
 } as const
+
+export const DONATION_WHATSAPP_NUMBER = (process.env.WHATSAPP_DONATION_NUMBER || '').replace(/\D/g, '')

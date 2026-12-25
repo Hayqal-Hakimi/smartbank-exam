@@ -2,11 +2,23 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { auth } from '@/auth'
 import { APP_CONFIG } from '@/lib/config'
+import { formatAdminPaymentDm } from '@/lib/telegram'
 import { prisma } from '@/lib/prisma'
 import { PageTitle } from '@/components/shared'
-import { AdminPaymentsClient } from '@/components/admin/admin-payments-client'
+import { signOutAction } from '@/app/akaun/actions'
+import {
+  AdminPaymentsClient,
+  type DeviceFlag,
+  type IpFlag,
+} from '@/components/admin/admin-payments-client'
 
 export const metadata: Metadata = { title: 'Panel Admin — SmartBank Study' }
+
+type AkaunRingkas = { id: string; name: string | null; email: string | null; plan: string }
+
+function ringkasAkaun(a: AkaunRingkas) {
+  return { id: a.id, label: a.email ?? a.name ?? a.id, plan: a.plan }
+}
 
 export default async function AdminPage() {
   const session = await auth()
@@ -22,14 +34,23 @@ export default async function AdminPage() {
     )
   }
 
-  const since = new Date(Date.now() - 30 * 86400 * 1000)
-  const [submissions, devices, events] = await Promise.all([
+  const email = session.user.email ?? ''
+  const windowDays = APP_CONFIG.adminStatsWindowDays
+  const since = new Date(Date.now() - windowDays * 86400 * 1000)
+  const [submissions, pendingCount, approved30, rejected30, devices, events] = await Promise.all([
     prisma.paymentSubmission.findMany({
-      orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+      orderBy: { createdAt: 'desc' },
       take: 50,
       include: {
         user: { select: { id: true, name: true, email: true, plan: true } },
       },
+    }),
+    prisma.paymentSubmission.count({ where: { status: 'PENDING' } }),
+    prisma.paymentSubmission.count({
+      where: { status: 'APPROVED', reviewedAt: { gte: since } },
+    }),
+    prisma.paymentSubmission.count({
+      where: { status: 'REJECTED', reviewedAt: { gte: since } },
     }),
     prisma.userDevice.findMany({
       orderBy: { lastSeenAt: 'desc' },
@@ -54,7 +75,6 @@ export default async function AdminPage() {
     }),
   ])
 
-  type AkaunRingkas = { id: string; name: string | null; email: string | null; plan: string }
   const deviceFlags = new Map<
     string,
     { akaun: Map<string, AkaunRingkas>; token: Set<string>; ip: Set<string>; terakhir: Date }
@@ -73,10 +93,18 @@ export default async function AdminPage() {
     if (d.lastSeenAt > entri.terakhir) entri.terakhir = d.lastSeenAt
     deviceFlags.set(kunci, entri)
   }
-  const perantiBerbilang = Array.from(deviceFlags.entries())
+  const maxAkaun = APP_CONFIG.maxAccountsPerDevice
+  const perantiBerbilang: DeviceFlag[] = Array.from(deviceFlags.entries())
     .filter(([, v]) => v.akaun.size > 1)
     .sort((a, b) => b[1].akaun.size - a[1].akaun.size)
     .slice(0, 20)
+    .map(([key, v]) => ({
+      key,
+      jumlahAkaun: v.akaun.size,
+      jumlahToken: v.token.size,
+      overLimit: v.akaun.size > maxAkaun,
+      accounts: Array.from(v.akaun.values()).map(ringkasAkaun),
+    }))
 
   const ipFlags = new Map<string, { akaun: Map<string, AkaunRingkas>; terakhir: Date }>()
   for (const e of events) {
@@ -85,77 +113,95 @@ export default async function AdminPage() {
     entri.akaun.set(e.user.id, e.user)
     ipFlags.set(e.ipAddress, entri)
   }
-  const ipBerbilang = Array.from(ipFlags.entries())
+  const ipBerbilang: IpFlag[] = Array.from(ipFlags.entries())
     .filter(([, v]) => v.akaun.size > 1)
     .sort((a, b) => b[1].akaun.size - a[1].akaun.size)
     .slice(0, 20)
+    .map(([ip, v]) => ({
+      ip,
+      jumlahAkaun: v.akaun.size,
+      accounts: Array.from(v.akaun.values()).map(ringkasAkaun),
+    }))
 
-  const maxAkaun = APP_CONFIG.maxAccountsPerDevice
+  const latest = submissions[0]
+  const telegramPreview = latest
+    ? formatAdminPaymentDm({
+        plan: latest.plan === 'MAX' ? 'MAX' : 'PRO',
+        amountSen: latest.amountSen,
+        transactionRef: latest.transactionRef,
+        tempat: latest.tempat ?? '—',
+        createdAt: latest.createdAt,
+        userName: latest.user.name,
+        userEmail: latest.user.email,
+      })
+    : null
+
+  const items = [...submissions]
+    .sort((a, b) => {
+      const pa = a.status === 'PENDING' ? 0 : 1
+      const pb = b.status === 'PENDING' ? 0 : 1
+      if (pa !== pb) return pa - pb
+      return b.createdAt.getTime() - a.createdAt.getTime()
+    })
+    .map((s) => ({
+      id: s.id,
+      plan: s.plan,
+      amountSen: s.amountSen,
+      transactionRef: s.transactionRef,
+      tempat: s.tempat,
+      reviewNote: s.reviewNote,
+      status: s.status,
+      createdAt: s.createdAt.toISOString(),
+      user: s.user,
+    }))
 
   return (
-    <div className="flex flex-1 flex-col gap-4 md:mx-auto md:w-full md:max-w-3xl">
-      <PageTitle
-        title="Semakan Bayaran Manual"
-        description="Sahkan ID transaksi DuitNow / TNG pelajar untuk mengaktifkan pelan PRO atau MAX."
-      />
-      <AdminPaymentsClient
-        initialItems={submissions.map((s) => ({
-          id: s.id,
-          plan: s.plan,
-          amountSen: s.amountSen,
-          transactionRef: s.transactionRef,
-          nota: s.nota,
-          status: s.status,
-          createdAt: s.createdAt.toISOString(),
-          user: s.user,
-        }))}
-      />
+    <div className="flex flex-1 flex-col">
+      <header className="border-b bg-surface">
+        <div className="mx-auto flex w-full max-w-[1120px] items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="flex size-9 items-center justify-center rounded-lg bg-primary text-xs font-bold text-white"
+            >
+              SB
+            </span>
+            <div className="flex flex-col leading-tight">
+              <span className="text-sm font-bold">SmartBank Study</span>
+              <span className="text-[11px] text-muted">Panel Admin</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <span className="rounded bg-accent px-2 py-0.5 font-semibold text-primary">ADMIN</span>
+            <span className="hidden max-w-40 truncate text-muted sm:inline">{email}</span>
+            <form action={signOutAction}>
+              <button
+                type="submit"
+                className="min-h-9 rounded-md border bg-surface px-3 text-xs font-semibold hover:border-primary"
+              >
+                Log keluar
+              </button>
+            </form>
+          </div>
+        </div>
+      </header>
 
-      <section className="flex flex-col gap-2 rounded-lg border bg-surface p-3">
-        <h2 className="text-sm font-semibold">Flag peranti (akaun berbeza)</h2>
-        <p className="text-xs text-muted">
-          Had akaun berbeza per peranti: {maxAkaun}. Flag ini untuk semakan manusia — tiada blok automatik ikut IP.
-        </p>
-        {perantiBerbilang.length === 0 ? (
-          <p className="text-xs text-muted">Tiada peranti dengan lebih 1 akaun.</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {perantiBerbilang.map(([kunci, v]) => (
-              <li key={kunci} className="rounded-md border px-2 py-2 text-xs">
-                <p className={v.akaun.size > maxAkaun ? 'font-semibold text-danger' : 'font-semibold'}>
-                  {`${v.akaun.size} akaun · ${v.token.size} token · ${kunci}`}
-                </p>
-                <p className="text-muted">
-                  {Array.from(v.akaun.values())
-                    .map((a) => `${a.email ?? a.name ?? a.id} (${a.plan})`)
-                    .join(', ')}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="flex flex-col gap-2 rounded-lg border bg-surface p-3">
-        <h2 className="text-sm font-semibold">Flag IP (30 hari, akaun berbeza)</h2>
-        <p className="text-xs text-muted">IP sekolah/kongsi lazimnya dikongsi ramai — semak secara manual sahaja.</p>
-        {ipBerbilang.length === 0 ? (
-          <p className="text-xs text-muted">Tiada IP dengan lebih 1 akaun.</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {ipBerbilang.map(([ip, v]) => (
-              <li key={ip} className="rounded-md border px-2 py-2 text-xs">
-                <p className="font-semibold">{`${v.akaun.size} akaun · ${ip}`}</p>
-                <p className="text-muted">
-                  {Array.from(v.akaun.values())
-                    .map((a) => `${a.email ?? a.name ?? a.id} (${a.plan})`)
-                    .join(', ')}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <main className="mx-auto flex w-full max-w-[1120px] flex-col gap-4 px-4 py-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-xl font-bold">Semakan Bayaran Manual</h1>
+          <p className="text-xs text-muted">{`Log masuk sebagai ${email}`}</p>
+        </div>
+        <AdminPaymentsClient
+          initialItems={items}
+          stats={{ pending: pendingCount, approved30, rejected30 }}
+          deviceFlags={perantiBerbilang}
+          ipFlags={ipBerbilang}
+          maxAkaun={maxAkaun}
+          statsWindowDays={windowDays}
+          paidPlanDurationDays={APP_CONFIG.paidPlanDurationDays}
+          telegramPreview={telegramPreview}
+        />
+      </main>
     </div>
   )
 }

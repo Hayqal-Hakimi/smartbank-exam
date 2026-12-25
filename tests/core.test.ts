@@ -4,6 +4,8 @@ import { buildImejUrl, signedR2GetUrl } from '../lib/r2'
 import { searchChapterKeywords } from '../lib/kamus'
 import { isQuestionEligible, selectQuestionsForSet, type QuestionCandidate } from '../lib/set-generator'
 import { zumAwalLebarPenuh } from '../lib/imej-zum'
+import { formatWaktuMY } from '../lib/format'
+import { formatAdminPaymentDm, signQrToken, verifyQrToken } from '../lib/telegram'
 
 const NOW = new Date('2026-12-23T12:00:00.000Z')
 const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3600 * 1000)
@@ -167,8 +169,8 @@ const hoursAhead = (h: number) => new Date(NOW.getTime() + h * 3600 * 1000)
   assert.equal(s11.pantasLimit, 3)
   assert.equal(s11.pdfLimit, 3)
 
-  // 12. Pelan berbayar tanpa planStartedAt guna fallback planExpiresAt - 30 hari
-  const expiry = hoursAhead(24 * 30)
+  // 12. Pelan berbayar tanpa planStartedAt guna fallback planExpiresAt - 28 hari
+  const expiry = hoursAhead(24 * 28)
   const s12 = computeQuotaSummary({
     plan: 'PRO',
     planExpiresAt: expiry,
@@ -373,6 +375,32 @@ const hoursAhead = (h: number) => new Date(NOW.getTime() + h * 3600 * 1000)
   assert.equal(zumAwalLebarPenuh(1200, 390), 390 / 1200)
   assert.equal(zumAwalLebarPenuh(300, 390), 1)
   assert.equal(zumAwalLebarPenuh(0, 390), 1)
+}
+
+// --- Waktu MY, token QR Telegram HMAC, DM admin ---
+{
+  assert.equal(formatWaktuMY(new Date('2026-12-24T06:15:00.000Z')), '24 Dis 2026, 2:15 petang')
+  const secret = 'ujian-rahsia'
+  const token = signQrToken({ userId: 'u1', plan: 'PRO', exp: 2000 }, secret)
+  assert.deepEqual(verifyQrToken(token, secret, 1000), { userId: 'u1', plan: 'PRO', exp: 2000 })
+  assert.equal(verifyQrToken(token, secret, 2000), null)
+  assert.equal(verifyQrToken(token, 'salah', 1000), null)
+  const tampered = `${token.slice(0, 2)}${token[2] === 'A' ? 'B' : 'A'}${token.slice(3)}`
+  assert.equal(verifyQrToken(tampered, secret, 1000), null)
+  const dm = formatAdminPaymentDm({
+    plan: 'MAX',
+    amountSen: 800,
+    transactionRef: '2612131045ABCD',
+    tempat: 'TNG eWallet',
+    createdAt: new Date('2026-12-24T06:15:00.000Z'),
+    userName: 'Aina',
+    userEmail: 'aina@example.com',
+  })
+  assert.ok(dm.includes('Bayaran baharu menunggu semakan'))
+  assert.ok(dm.includes('MAX · RM8'))
+  assert.ok(dm.includes('Ref: 2612131045ABCD'))
+  assert.ok(dm.includes('Tempat: TNG eWallet'))
+  assert.ok(dm.includes('Dihantar: 24 Dis 2026, 2:15 petang'))
 }
 
 console.log('Semua ujian unit teras (kuota tetap 3 pelan, R2, kamus, bab, set-generator, zum) LULUS!')

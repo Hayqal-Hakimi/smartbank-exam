@@ -1,20 +1,22 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Check, LogOut, Smartphone, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LockNote, SectionHeading } from '@/components/shared'
 import { cn } from '@/lib/utils'
+import { formatWaktuMY } from '@/lib/format'
 import { signInWithGoogle, signOutAction } from '@/app/akaun/actions'
 
 export type AccountClientProps = {
   authenticated: boolean
   googleConfigured: boolean
   localTest?: boolean
-  paymentQrPath: string
-  paymentRecipient: string
-  paymentHint: string
+  telegramLinks: Record<'PRO' | 'MAX', string | null>
+  transactionPlaces: readonly string[]
+  paidPlanDurationDays: number
+  whatsappUrl: string | null
   user: {
     id: string
     name: string | null
@@ -55,7 +57,9 @@ export type AccountClientProps = {
     id: string
     plan: 'PERCUMA' | 'PRO' | 'MAX'
     transactionRef: string
+    tempat?: string | null
     status: 'PENDING' | 'APPROVED' | 'REJECTED'
+    reviewNote?: string | null
     createdAt: string
   }>
   plans: Array<{
@@ -70,9 +74,10 @@ export function AkaunClient({
   authenticated,
   googleConfigured,
   localTest = false,
-  paymentQrPath,
-  paymentRecipient,
-  paymentHint,
+  telegramLinks,
+  transactionPlaces,
+  paidPlanDurationDays,
+  whatsappUrl,
   user,
   quota,
   devices: initialDevices,
@@ -83,7 +88,7 @@ export function AkaunClient({
 }: AccountClientProps) {
   const [selectedPlan, setSelectedPlan] = useState<'PRO' | 'MAX'>('MAX')
   const [transactionRef, setTransactionRef] = useState('')
-  const [nota, setNota] = useState('')
+  const [tempat, setTempat] = useState('')
   const [payBusy, setPayBusy] = useState(false)
   const [payMsg, setPayMsg] = useState<string | null>(null)
   const [payErr, setPayErr] = useState<string | null>(null)
@@ -107,7 +112,7 @@ export function AkaunClient({
         body: JSON.stringify({
           plan: selectedPlan,
           transactionRef: transactionRef.trim(),
-          nota: nota.trim() || undefined,
+          tempat,
         }),
       })
       const data = await res.json()
@@ -120,13 +125,15 @@ export function AkaunClient({
           id: data.payment.id,
           plan: data.payment.plan,
           transactionRef: data.payment.transactionRef,
+          tempat: data.payment.tempat ?? tempat,
           status: data.payment.status,
+          reviewNote: null,
           createdAt: data.payment.createdAt,
         },
         ...payments,
       ])
       setTransactionRef('')
-      setNota('')
+      setTempat('')
       setPayMsg('ID transaksi dihantar. Pentadbir akan mengaktifkan pelan selepas semakan.')
     } catch {
       setPayErr('Ralat rangkaian semasa menghantar borang.')
@@ -345,99 +352,210 @@ export function AkaunClient({
         </section>
       )}
 
-      <section id="langgan" aria-labelledby="langgan-tajuk" className="flex flex-col gap-3 rounded-lg border bg-surface p-3">
-        <SectionHeading>
-          <span id="langgan-tajuk">Langgan (Bayaran Manual)</span>
-        </SectionHeading>
-        <p className="text-sm leading-relaxed text-muted">{paymentHint}</p>
-        <p className="text-xs font-semibold text-center">{paymentRecipient}</p>
-        <img
-          src={paymentQrPath}
-          alt="Kod QR bayaran DuitNow / TNG"
-          className="aspect-square w-44 self-center rounded-md border bg-surface p-2"
-        />
-        <form onSubmit={handlePaymentSubmit} className="flex flex-col gap-3">
+      <section
+        id="langgan"
+        aria-labelledby="langgan-tajuk"
+        className="flex flex-col gap-4 rounded-lg border bg-surface p-3"
+      >
+        <div className="flex flex-col gap-1">
+          <h2 id="langgan-tajuk" className="text-base font-semibold">
+            Langgan
+          </h2>
+          <p className="text-xs leading-relaxed text-muted">Naik taraf pelan untuk lebih banyak kuota.</p>
+        </div>
+
+        <StepRow num={1} tajuk="Pilih pelan">
           <div className="grid grid-cols-2 gap-2">
-            {plans.filter((p) => p.id !== 'PERCUMA').map((p) => {
-              const tier = p.id as 'PRO' | 'MAX'
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setSelectedPlan(tier)}
-                  className={cn(
-                    'min-h-11 rounded-md border px-3 text-sm font-semibold transition-colors',
-                    selectedPlan === tier
-                      ? 'border-primary bg-accent text-primary'
-                      : 'border-border bg-surface text-text hover:border-primary',
-                  )}
-                >
-                  {`${p.nama} (${p.harga})`}
-                </button>
-              )
-            })}
+            {plans
+              .filter((p) => p.id !== 'PERCUMA')
+              .map((p) => {
+                const tier = p.id as 'PRO' | 'MAX'
+                const active = selectedPlan === tier
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSelectedPlan(tier)}
+                    className={cn(
+                      'flex min-h-16 flex-col items-start gap-0.5 rounded-md border p-2.5 text-left transition-colors',
+                      active ? 'border-primary bg-accent' : 'border-border bg-surface hover:border-primary',
+                    )}
+                  >
+                    <span className={cn('text-sm font-semibold', active ? 'text-primary' : 'text-text')}>
+                      {p.nama}
+                    </span>
+                    <span className="text-xs text-muted">{`${p.harga} / ${paidPlanDurationDays} Hari`}</span>
+                    <span className="mt-1 whitespace-pre-line text-[11px] leading-snug text-muted">
+                      {p.ciri.join('\n')}
+                    </span>
+                  </button>
+                )
+              })}
           </div>
+        </StepRow>
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="id-transaksi" className="text-sm font-semibold">
-              ID transaksi
-            </label>
-            <input
-              id="id-transaksi"
-              name="id-transaksi"
-              value={transactionRef}
-              onChange={(e) => setTransactionRef(e.target.value)}
-              inputMode="text"
-              autoComplete="off"
-              required
-              minLength={4}
-              placeholder="cth 2612131045XXXX"
-              className="min-h-11 rounded-md border bg-surface px-3 text-sm placeholder:text-muted focus-visible:border-primary"
-            />
-          </div>
+        <StepRow num={2} tajuk="Buka Telegram & terima QR">
+          <p className="text-xs leading-relaxed text-muted">QR dihantar dalam chat bot — tiada QR di web.</p>
+          {telegramLinks[selectedPlan] ? (
+            <a
+              href={telegramLinks[selectedPlan]!}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex min-h-11 items-center justify-center rounded-md bg-primary px-3 text-sm font-semibold text-white"
+            >
+              Buka Telegram
+            </a>
+          ) : (
+            <p className="rounded-md border border-dashed px-3 py-2 text-xs text-muted">
+              Bot Telegram belum dikonfigurasi pada pelayan ini.
+            </p>
+          )}
+        </StepRow>
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="nota-bayaran" className="text-xs font-semibold text-muted">
-              Nota tambahan (pilihan)
-            </label>
-            <input
-              id="nota-bayaran"
-              value={nota}
-              onChange={(e) => setNota(e.target.value)}
-              placeholder="Masa bayaran / nama akaun TNG"
-              className="min-h-10 rounded-md border bg-surface px-3 text-sm placeholder:text-muted"
-            />
-          </div>
+        <StepRow num={3} tajuk="Bayar dengan DuitNow / TNG">
+          <p className="text-xs leading-relaxed text-muted">
+            Imbas QR dalam Telegram dan bayar mengikut harga pelan. Simpan ID transaksi daripada resit.
+          </p>
+        </StepRow>
 
-          <Button type="submit" disabled={payBusy || !authenticated} className="w-full">
-            {payBusy ? 'Menghantar...' : `Hantar ID Transaksi (${selectedPlan})`}
-          </Button>
-          {payMsg && <p className="text-xs font-medium text-ok">{payMsg}</p>}
-          {payErr && <p className="text-xs font-medium text-warn">{payErr}</p>}
-        </form>
+        <StepRow num={4} tajuk="Hantar ID transaksi">
+          <form onSubmit={handlePaymentSubmit} className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="id-transaksi" className="text-xs font-semibold">
+                ID transaksi
+              </label>
+              <input
+                id="id-transaksi"
+                name="id-transaksi"
+                value={transactionRef}
+                onChange={(e) => setTransactionRef(e.target.value)}
+                inputMode="text"
+                autoComplete="off"
+                required
+                minLength={4}
+                placeholder="cth 2612131045XXXX"
+                className="min-h-11 rounded-md border bg-surface px-3 text-sm placeholder:text-muted focus-visible:border-primary"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label htmlFor="tempat-transaksi" className="text-xs font-semibold">
+                Tempat transaksi (wajib)
+              </label>
+              <select
+                id="tempat-transaksi"
+                name="tempat-transaksi"
+                value={tempat}
+                onChange={(e) => setTempat(e.target.value)}
+                required
+                className="min-h-11 rounded-md border bg-surface px-3 text-sm focus-visible:border-primary"
+              >
+                <option value="" disabled>
+                  Pilih tempat transaksi
+                </option>
+                {transactionPlaces.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <Button type="submit" disabled={payBusy || !authenticated} className="w-full">
+              {payBusy ? 'Menghantar...' : 'Hantar ID Transaksi'}
+            </Button>
+            {payMsg && <p className="text-xs font-medium text-ok">{payMsg}</p>}
+            {payErr && <p className="text-xs font-medium text-warn">{payErr}</p>}
+          </form>
+        </StepRow>
+
+        <StepRow num={5} tajuk="Tunggu pengesahan">
+          <p className="text-xs leading-relaxed text-muted">Pelan aktif selepas admin sahkan pembayaran.</p>
+          {payments[0] && (
+            <div className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs">
+              <span className="truncate font-mono">{`${payments[0].plan} · ${payments[0].transactionRef}`}</span>
+              <StatusPill status={payments[0].status} />
+            </div>
+          )}
+        </StepRow>
 
         {payments.length > 0 && (
           <div className="flex flex-col gap-2 border-t pt-3">
             <p className="text-xs font-semibold text-muted">Sejarah penghantaran bayaran</p>
             <ul className="flex flex-col gap-1 text-xs">
               {payments.map((p) => (
-                <li key={p.id} className="flex items-center justify-between gap-2 rounded border px-2 py-1.5">
-                  <span className="truncate font-mono">{`${p.plan} · ${p.transactionRef}`}</span>
-                  <span
-                    className={cn(
-                      'font-semibold',
-                      p.status === 'APPROVED' ? 'text-ok' : p.status === 'REJECTED' ? 'text-warn' : 'text-muted',
-                    )}
-                  >
-                    {p.status}
-                  </span>
+                <li key={p.id} className="flex items-start justify-between gap-2 rounded border px-2 py-1.5">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="truncate font-mono">{`${p.plan} · ${p.transactionRef}`}</span>
+                    <span className="text-muted">{`${p.tempat || '—'} · ${formatWaktuMY(p.createdAt)}`}</span>
+                    {p.reviewNote && <span className="text-danger">{p.reviewNote}</span>}
+                  </div>
+                  <StatusPill status={p.status} />
                 </li>
               ))}
             </ul>
           </div>
         )}
       </section>
+
+      <section
+        aria-labelledby="sumbangan-tajuk"
+        className="flex flex-col gap-2 rounded-lg border bg-surface p-3"
+      >
+        <h2 id="sumbangan-tajuk" className="text-base font-semibold text-donation">
+          Sumbangan
+        </h2>
+        <p className="text-xs leading-relaxed text-muted">
+          Bagi yang tertarik untuk membantu pengembangan SmartBank Study . bantuan anda sangat kami hargai untuk
+          mengembangkan dengan lebih baik
+        </p>
+        {whatsappUrl && (
+          <a
+            href={whatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-11 items-center justify-center rounded-md bg-whatsapp px-3 text-sm font-semibold text-white"
+          >
+            Hubungi WhatsApp
+          </a>
+        )}
+      </section>
     </div>
+  )
+}
+
+function StepRow({ num, tajuk, children }: { num: number; tajuk: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2 border-t pt-3">
+      <div className="flex items-center gap-2">
+        <span
+          aria-hidden="true"
+          className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white"
+        >
+          {num}
+        </span>
+        <h3 className="text-sm font-semibold">{tajuk}</h3>
+      </div>
+      <div className="flex flex-col gap-2 pl-8">{children}</div>
+    </div>
+  )
+}
+
+function StatusPill({ status }: { status: 'PENDING' | 'APPROVED' | 'REJECTED' }) {
+  return (
+    <span
+      className={cn(
+        'shrink-0 rounded px-2 py-0.5 text-[11px] font-semibold',
+        status === 'APPROVED'
+          ? 'bg-ok-bg text-ok'
+          : status === 'REJECTED'
+            ? 'bg-danger-bg text-danger'
+            : 'bg-warn-bg text-warn',
+      )}
+    >
+      {status}
+    </span>
   )
 }
 
