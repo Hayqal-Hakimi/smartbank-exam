@@ -5,7 +5,7 @@ import { searchChapterKeywords } from '../lib/kamus'
 import { isQuestionEligible, selectQuestionsForSet, type QuestionCandidate } from '../lib/set-generator'
 import { zumAwalLebarPenuh } from '../lib/imej-zum'
 import { formatWaktuMY } from '../lib/format'
-import { pickCutRow } from '../lib/pdf-browser'
+import { pdfProgressTotals, pdfRowState, pickCutRow, type PdfProgress } from '../lib/pdf-browser'
 import { formatAdminPaymentDm, signQrToken, verifyQrToken } from '../lib/telegram'
 
 const NOW = new Date('2026-12-23T12:00:00.000Z')
@@ -423,6 +423,43 @@ const hoursAhead = (h: number) => new Date(NOW.getTime() + h * 3600 * 1000)
   assert.equal(pickCutRow([{ start: 1000, end: 1010 }], 0, 2186, scale, pageHeight), 1010)
   // Band sebelum sourceY diabaikan.
   assert.equal(pickCutRow([{ start: 1000, end: 1010 }], 1500, 4000, scale, pageHeight), 4000)
+}
+
+// --- PDF: kiraan dan fasa kemajuan sebenar ---
+{
+  const items = [
+    { jenis: 'objektif' as const, adaSkema: false },
+    { jenis: 'subjektif' as const, adaSkema: true },
+    { jenis: 'subjektif' as const, adaSkema: false },
+  ]
+  assert.deepEqual(pdfProgressTotals(items), { soalan: 3, skema: 1 })
+  assert.deepEqual(pdfProgressTotals([]), { soalan: 0, skema: 0 })
+
+  const progress = (phase: PdfProgress['phase'], soalanDone = 0, skemaDone = 0): PdfProgress => ({
+    phase,
+    soalanDone,
+    soalanTotal: 3,
+    skemaDone,
+    skemaTotal: 1,
+  })
+
+  // Menyemak kuota: kedua-dua bar menunggu.
+  assert.equal(pdfRowState(progress('menyemak'), 'soalan'), 'pending')
+  assert.equal(pdfRowState(progress('menyemak'), 'skema'), 'pending')
+  // Fasa soalan: Soalan aktif sehingga genap, Skema menunggu.
+  assert.equal(pdfRowState(progress('soalan', 0), 'soalan'), 'active')
+  assert.equal(pdfRowState(progress('soalan', 2), 'skema'), 'pending')
+  // Fasa skema: Soalan siap, Skema aktif sehingga genap.
+  assert.equal(pdfRowState(progress('skema', 3, 0), 'soalan'), 'done')
+  assert.equal(pdfRowState(progress('skema', 3, 0), 'skema'), 'active')
+  // Muat turun: kedua-dua siap.
+  assert.equal(pdfRowState(progress('muat-turun', 3, 1), 'soalan'), 'done')
+  assert.equal(pdfRowState(progress('muat-turun', 3, 1), 'skema'), 'done')
+  // Set tanpa unit skema: bar Skema terus siap (tiada 0/0).
+  assert.equal(
+    pdfRowState({ phase: 'menyemak', soalanDone: 0, soalanTotal: 2, skemaDone: 0, skemaTotal: 0 }, 'skema'),
+    'done',
+  )
 }
 
 console.log('Semua ujian unit teras (kuota tetap 3 pelan, R2, kamus, bab, set-generator, zum, PDF) LULUS!')

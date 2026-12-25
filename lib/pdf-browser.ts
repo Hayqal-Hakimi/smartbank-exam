@@ -24,6 +24,46 @@ export type PdfSetPayload = {
   items: PdfQuestionItem[]
 }
 
+export type PdfProgressPhase = 'menyemak' | 'soalan' | 'skema' | 'muat-turun'
+
+export type PdfProgress = {
+  phase: PdfProgressPhase
+  soalanDone: number
+  soalanTotal: number
+  skemaDone: number
+  skemaTotal: number
+}
+
+export type PdfRowState = 'pending' | 'active' | 'done'
+
+const PDF_PHASE_ORDER: Record<PdfProgressPhase, number> = {
+  menyemak: 0,
+  soalan: 1,
+  skema: 2,
+  'muat-turun': 3,
+}
+
+/** Status satu baris kemajuan pada fasa semasa. */
+export function pdfRowState(progress: PdfProgress, row: 'soalan' | 'skema'): PdfRowState {
+  const total = row === 'soalan' ? progress.soalanTotal : progress.skemaTotal
+  const done = row === 'soalan' ? progress.soalanDone : progress.skemaDone
+  if (total === 0) return 'done'
+  const diff = PDF_PHASE_ORDER[progress.phase] - PDF_PHASE_ORDER[row]
+  if (diff < 0) return 'pending'
+  if (diff > 0) return 'done'
+  return done >= total ? 'done' : 'active'
+}
+
+/** Kiraan unit yang diproses dalam setiap PDF; sama dengan gelung dalam generateBrowserPdfs. */
+export function pdfProgressTotals(
+  items: Pick<PdfQuestionItem, 'jenis' | 'adaSkema'>[],
+): { soalan: number; skema: number } {
+  return {
+    soalan: items.length,
+    skema: items.filter((q) => q.jenis === 'subjektif' && q.adaSkema).length,
+  }
+}
+
 function triggerDownload(bytes: Uint8Array, filename: string) {
   const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' })
   const url = URL.createObjectURL(blob)
@@ -259,9 +299,20 @@ async function drawJpgFlow(flow: FlowState, jpgBytes: ArrayBuffer, label: string
   }
 }
 
-export async function generateBrowserPdfs(payload: PdfSetPayload): Promise<void> {
+export async function generateBrowserPdfs(
+  payload: PdfSetPayload,
+  options: { onProgress?: (progress: PdfProgress) => void } = {},
+): Promise<void> {
   const shortId = payload.id.slice(-6)
   const tiadaSkemaItems = payload.items.filter((q) => q.jawapanStatus === 'tiada')
+  const { soalan: soalanTotal, skema: skemaTotal } = pdfProgressTotals(payload.items)
+  let soalanDone = 0
+  let skemaDone = 0
+  const report = (phase: PdfProgressPhase) => {
+    options.onProgress?.({ phase, soalanDone, soalanTotal, skemaDone, skemaTotal })
+  }
+
+  report('soalan')
 
   // 1. Bina PDF Soalan
   const soalanDoc = await PDFDocument.create()
@@ -344,10 +395,14 @@ export async function generateBrowserPdfs(payload: PdfSetPayload): Promise<void>
         color: rgb(0.57, 0.25, 0.05),
       })
       soalanFlow.y -= 22
+    } finally {
+      soalanDone += 1
+      report('soalan')
     }
   }
 
   // 2. Bina PDF Skema (fail berasingan)
+  report('skema')
   const skemaDoc = await PDFDocument.create()
   const sFont = await skemaDoc.embedFont(StandardFonts.Helvetica)
   const sBold = await skemaDoc.embedFont(StandardFonts.HelveticaBold)
@@ -403,9 +458,13 @@ export async function generateBrowserPdfs(payload: PdfSetPayload): Promise<void>
         color: rgb(0.57, 0.25, 0.05),
       })
       skemaFlow.y -= 22
+    } finally {
+      skemaDone += 1
+      report('skema')
     }
   }
 
+  report('muat-turun')
   const soalanBytes = await soalanDoc.save()
   const skemaBytes = await skemaDoc.save()
 
