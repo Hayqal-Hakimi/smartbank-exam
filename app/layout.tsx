@@ -1,4 +1,3 @@
-import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Geist } from 'next/font/google'
 import { AppShell } from '@/components/app-shell'
@@ -31,7 +30,6 @@ export default function RootLayout({
     <html lang="ms" className={`${geist.variable} bg-bg`}>
       <body>
         <AppShell>{children}</AppShell>
-        {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
   )
