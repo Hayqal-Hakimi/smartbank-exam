@@ -58,7 +58,6 @@ export function AnswerSheet({ kertas, jenis, jawapan, jawapanHuruf, skemaUrl, wa
               <div className="flex flex-col items-center justify-center gap-2 rounded-lg border bg-surface-2 p-6 text-center">
                 <span className="text-xs font-semibold uppercase tracking-wide text-muted">Jawapan Objektif</span>
                 <span className="text-3xl font-bold text-primary">{jawapanHuruf}</span>
-                <p className="text-xs text-muted">Huruf jawapan sahaja (jalan kira tidak disertakan dalam MVP).</p>
               </div>
             ) : skemaUrl ? (
               <ZoomableImage
