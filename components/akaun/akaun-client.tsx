@@ -191,7 +191,7 @@ export function AkaunClient({
         )}
         <p className="text-sm text-muted tabular-nums">
           {quota.unlimited
-            ? 'Mod ujian tempatan — jana tanpa had'
+            ? 'Tanpa had kuota'
             : `Pantas ${quota.pantasUsed}/${quota.pantasLimit} · Set ${quota.setUsed}/${quota.setLimit} · PDF ${quota.pdfLimit === null ? 'tanpa had' : `${quota.pdfUsed}/${quota.pdfLimit}`} (${quota.policy.windowLabel})`}
         </p>
       </div>
@@ -229,7 +229,7 @@ export function AkaunClient({
         </SectionHeading>
         {quota.unlimited ? (
           <p className="text-sm text-muted">
-            Kuota tidak dikuatkuasakan dalam mod ujian tempatan. Pelan MAX membuka semua ciri untuk ujian.
+            Kuota tidak dikuatkuasakan untuk akaun ini. Pelan MAX membuka semua ciri.
           </p>
         ) : (
           <>

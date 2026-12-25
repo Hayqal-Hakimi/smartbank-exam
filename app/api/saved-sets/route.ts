@@ -54,7 +54,11 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (!PLAN_POLICIES[getEffectivePlan(user.plan, user.planExpiresAt)].allowSaveSet) {
+    const effectivePlan =
+      session.user.role === 'ADMIN'
+        ? 'MAX'
+        : getEffectivePlan(user.plan, user.planExpiresAt)
+    if (!PLAN_POLICIES[effectivePlan].allowSaveSet) {
       return NextResponse.json(
         {
           error: 'Simpan set hanya tersedia untuk pelan MAX.',

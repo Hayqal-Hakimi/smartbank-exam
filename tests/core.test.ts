@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { computeQuotaSummary, getEffectivePlan } from '../lib/quota'
+import { computeQuotaSummary, getEffectivePlan, isAdminEmail, isAdminUser } from '../lib/quota'
 import { buildImejUrl, signedR2GetUrl } from '../lib/r2'
 import { searchChapterKeywords } from '../lib/kamus'
 import { isQuestionEligible, selectQuestionsForSet, type QuestionCandidate } from '../lib/set-generator'
@@ -460,6 +460,14 @@ const hoursAhead = (h: number) => new Date(NOW.getTime() + h * 3600 * 1000)
     pdfRowState({ phase: 'menyemak', soalanDone: 0, soalanTotal: 2, skemaDone: 0, skemaTotal: 0 }, 'skema'),
     'done',
   )
+  // Akaun admin: dikesan melalui ADMIN_EMAILS atau role DB ADMIN.
+  const adminList = ['admin@smartbank.local']
+  assert.equal(isAdminEmail('ADMIN@SmartBank.Local', adminList), true)
+  assert.equal(isAdminEmail('bukan@smartbank.local', adminList), false)
+  assert.equal(isAdminEmail(null, adminList), false)
+  assert.equal(isAdminUser({ email: 'admin@smartbank.local', role: 'USER' }, adminList), true)
+  assert.equal(isAdminUser({ email: 'biasa@smartbank.local', role: 'ADMIN' }, adminList), true)
+  assert.equal(isAdminUser({ email: 'biasa@smartbank.local', role: 'USER' }, adminList), false)
 }
 
-console.log('Semua ujian unit teras (kuota tetap 3 pelan, R2, kamus, bab, set-generator, zum, PDF) LULUS!')
+console.log('Semua ujian unit teras (kuota tetap 3 pelan, admin tanpa had, R2, kamus, bab, set-generator, zum, PDF) LULUS!')

@@ -254,6 +254,92 @@ async function main() {
       }
     }
 
+    // 8. Akaun admin tidak terikat peranti dan tanpa had (PANTAS/SET/PDF).
+    {
+      const tag = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`
+      const emails = ['admin', 'biasa1', 'biasa2'].map((s) => `ujian-admin-${tag}-${s}@smartbank.local`)
+      const signature = {
+        deviceToken: `admin-kongsi-${tag}`,
+        fingerprint: crypto.randomUUID().replaceAll('-', '').padEnd(32, '0').slice(0, 32),
+        ipAddress: '203.0.113.10',
+      }
+      try {
+        const [admin, biasa1, biasa2] = await Promise.all([
+          prisma.user.create({
+            data: { email: emails[0]!, name: 'Ujian Admin', plan: 'PERCUMA', role: 'ADMIN' },
+          }),
+          prisma.user.create({
+            data: { email: emails[1]!, name: 'Ujian Biasa 1', plan: 'PERCUMA' },
+          }),
+          prisma.user.create({
+            data: { email: emails[2]!, name: 'Ujian Biasa 2', plan: 'PERCUMA' },
+          }),
+        ])
+        const jana = (
+          userId: string,
+          action: 'PANTAS_GENERATED' | 'SET_GENERATED' | 'PDF_GENERATED',
+        ) => {
+          let planUsed: string | null = null
+          return consumeQuotaAndRun(
+            {
+              userId,
+              action,
+              deviceToken: signature.deviceToken,
+              fingerprint: signature.fingerprint,
+              ipAddress: signature.ipAddress,
+            },
+            async (_tx, plan) => {
+              planUsed = plan
+              return { result: 1, refId: `admin-${action}` }
+            },
+          ).then((out) => ({ ...out, planUsed }))
+        }
+
+        // Dua akaun biasa pada peranti yang sama (had 2 akaun/peranti, kuota PERCUMA dikongsi).
+        await jana(biasa1.id, 'PANTAS_GENERATED')
+        await jana(biasa1.id, 'PANTAS_GENERATED')
+        await jana(biasa2.id, 'PANTAS_GENERATED')
+        await assert.rejects(
+          () => jana(biasa2.id, 'PANTAS_GENERATED'),
+          (err: unknown) => err instanceof QuotaError && err.code === 'QUOTA_EXCEEDED',
+        )
+
+        const statusAdmin = await getUserQuotaStatus(admin.id, new Date(), {
+          deviceToken: signature.deviceToken,
+          fingerprint: signature.fingerprint,
+        })
+        assert.equal(statusAdmin.plan, 'MAX')
+        assert.equal(statusAdmin.unlimited, true)
+        assert.equal(statusAdmin.pantasUsed, 0)
+        assert.equal(statusAdmin.pantasRemaining, 9)
+        assert.equal(statusAdmin.setRemaining, 6)
+        assert.equal(statusAdmin.pdfLimit, null)
+        assert.equal(statusAdmin.pdfRemaining, null)
+
+        for (const action of [
+          'PANTAS_GENERATED',
+          'PANTAS_GENERATED',
+          'PANTAS_GENERATED',
+          'PANTAS_GENERATED',
+          'SET_GENERATED',
+          'SET_GENERATED',
+          'SET_GENERATED',
+          'PDF_GENERATED',
+          'PDF_GENERATED',
+          'PDF_GENERATED',
+          'PDF_GENERATED',
+        ] as const) {
+          const { quota, planUsed } = await jana(admin.id, action)
+          assert.equal(quota.unlimited, true)
+          assert.equal(planUsed, 'MAX')
+        }
+        assert.equal(await prisma.userDevice.count({ where: { userId: admin.id } }), 0)
+        assert.equal(await prisma.usageEvent.count({ where: { userId: admin.id } }), 0)
+      } finally {
+        await prisma.user.deleteMany({ where: { email: { in: emails } } })
+      }
+    }
+
     console.log('Semua ujian integrasi DB Neon + R2 + Kuota + Peranti LULUS!')
   } finally {
     await prisma.user.delete({ where: { id: user.id } })

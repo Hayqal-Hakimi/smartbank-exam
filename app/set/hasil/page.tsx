@@ -49,9 +49,12 @@ export default async function SetResultPage({ searchParams }: Props) {
 
   const watermark = session.user.email ?? session.user.name ?? 'SmartBank Study'
 
-  const effectivePlan = dbUser
-    ? getEffectivePlan(dbUser.plan, dbUser.planExpiresAt)
-    : 'PERCUMA'
+  const effectivePlan =
+    session.user.role === 'ADMIN'
+      ? 'MAX'
+      : dbUser
+        ? getEffectivePlan(dbUser.plan, dbUser.planExpiresAt)
+        : 'PERCUMA'
   const canSaveSet = PLAN_POLICIES[effectivePlan].allowSaveSet
   const spesifikasi = getSetType(generatedSet.jenis)
   const items = generatedSet.items

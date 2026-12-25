@@ -26,7 +26,7 @@ export function BarLihat({ href = '#', onClick, loading = false, sedia, nota, er
   const setRemaining = quota?.setRemaining ?? KUOTA_PERCUMA.set
   const pdfRemaining = quota?.pdfRemaining === undefined ? KUOTA_PERCUMA.pdf : quota.pdfRemaining
   const ariaKuota = quota?.unlimited
-    ? 'Mod ujian tempatan: tanpa had'
+    ? 'Tanpa had kuota'
     : quota
       ? `Baki kuota: ${pantasRemaining} Pantas, ${setRemaining} set, ${pdfRemaining === null ? 'PDF tanpa had' : `${pdfRemaining} PDF`}`
       : ARIA_KUOTA

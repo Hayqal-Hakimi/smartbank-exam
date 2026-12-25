@@ -1,4 +1,4 @@
-import type { PlanTier, Prisma, UsageAction } from '@prisma/client'
+import type { PlanTier, Prisma, UsageAction, UserRole } from '@prisma/client'
 import { APP_CONFIG, PLAN_POLICIES, type PlanPolicy } from '@/lib/config'
 import { prisma } from '@/lib/prisma'
 
@@ -38,25 +38,54 @@ export function isLocalTestUser(email: string | null | undefined): boolean {
   return Boolean(APP_CONFIG.localTest && email && email.toLowerCase() === APP_CONFIG.localTestEmail)
 }
 
-function localTestQuotaSummary(now: Date): QuotaSummary {
-  const policy = PLAN_POLICIES.MAX
-  const limit = APP_CONFIG.localTestLimit
+export function isAdminEmail(
+  email: string | null | undefined,
+  adminEmails: readonly string[] = APP_CONFIG.adminEmails,
+): boolean {
+  return Boolean(email && adminEmails.includes(email.toLowerCase()))
+}
+
+export function isAdminUser(
+  user: { email?: string | null; role?: UserRole | null },
+  adminEmails: readonly string[] = APP_CONFIG.adminEmails,
+): boolean {
+  return user.role === 'ADMIN' || isAdminEmail(user.email, adminEmails)
+}
+
+function unlimitedQuotaSummary(
+  now: Date,
+  limits: { pantas: number; set: number; pdf: number | null },
+): QuotaSummary {
   return {
     plan: 'MAX',
-    policy,
+    policy: PLAN_POLICIES.MAX,
     pantasUsed: 0,
-    pantasLimit: limit,
-    pantasRemaining: limit,
+    pantasLimit: limits.pantas,
+    pantasRemaining: limits.pantas,
     setUsed: 0,
-    setLimit: limit,
-    setRemaining: limit,
+    setLimit: limits.set,
+    setRemaining: limits.set,
     pdfUsed: 0,
-    pdfLimit: limit,
-    pdfRemaining: limit,
+    pdfLimit: limits.pdf,
+    pdfRemaining: limits.pdf,
     windowStart: now,
     resetAt: null,
     unlimited: true,
   }
+}
+
+function localTestQuotaSummary(now: Date): QuotaSummary {
+  const limit = APP_CONFIG.localTestLimit
+  return unlimitedQuotaSummary(now, { pantas: limit, set: limit, pdf: limit })
+}
+
+function adminQuotaSummary(now: Date): QuotaSummary {
+  const policy = PLAN_POLICIES.MAX
+  return unlimitedQuotaSummary(now, {
+    pantas: policy.pantasLimit,
+    set: policy.setLimit,
+    pdf: policy.pdfLimit,
+  })
 }
 
 export function getEffectivePlan(
@@ -218,6 +247,7 @@ export async function getUserQuotaStatus(
     where: { id: userId },
     select: {
       email: true,
+      role: true,
       plan: true,
       planStartedAt: true,
       planExpiresAt: true,
@@ -228,6 +258,7 @@ export async function getUserQuotaStatus(
     throw new QuotaError('UNAUTHORIZED', 'Akaun pengguna tidak dijumpai.', 401)
   }
   if (isLocalTestUser(user.email)) return localTestQuotaSummary(now)
+  if (isAdminUser(user)) return adminQuotaSummary(now)
 
   const effectivePlan = getEffectivePlan(user.plan, user.planExpiresAt, now)
   const policy = PLAN_POLICIES[effectivePlan]
@@ -374,13 +405,14 @@ export async function consumeQuotaAndRun<T>(
       Array<{
         id: string
         email: string | null
+        role: UserRole
         plan: PlanTier
         planStartedAt: Date | null
         planExpiresAt: Date | null
         createdAt: Date
       }>
     >(
-      `SELECT id, email, plan, "planStartedAt", "planExpiresAt", "createdAt" FROM app.users WHERE id = $1 FOR UPDATE`,
+      `SELECT id, email, role, plan, "planStartedAt", "planExpiresAt", "createdAt" FROM app.users WHERE id = $1 FOR UPDATE`,
       params.userId,
     )
 
@@ -391,10 +423,14 @@ export async function consumeQuotaAndRun<T>(
 
     const effectivePlan = getEffectivePlan(user.plan, user.planExpiresAt, now)
     const localUnlimited = isLocalTestUser(user.email)
+    const admin = isAdminUser(user)
 
-    if (localUnlimited) {
-      const { result } = await fn(tx, effectivePlan)
-      return { result, quota: localTestQuotaSummary(now) }
+    if (localUnlimited || admin) {
+      const { result } = await fn(tx, admin ? 'MAX' : effectivePlan)
+      return {
+        result,
+        quota: localUnlimited ? localTestQuotaSummary(now) : adminQuotaSummary(now),
+      }
     }
 
     await ensureDeviceAllowed(tx, {
