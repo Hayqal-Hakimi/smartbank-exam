@@ -24,7 +24,7 @@ const NAMA_JENIS = {
 export default async function PantasPage({ searchParams }: Props) {
   const sp = await searchParams
   const setId = typeof sp.id === 'string' ? sp.id : null
-  if (!setId) redirect('/')
+  if (!setId) redirect('/matematik')
 
   const session = await auth()
   if (!session?.user?.id) redirect('/akaun')
@@ -41,7 +41,7 @@ export default async function PantasPage({ searchParams }: Props) {
     },
   })
 
-  if (!generatedSet) redirect('/')
+  if (!generatedSet) redirect('/matematik')
 
   const items = generatedSet.items
   const tiadaSkema = items.filter((item) => item.question.jawapanStatus === 'tiada')
@@ -50,7 +50,7 @@ export default async function PantasPage({ searchParams }: Props) {
   return (
     <div className="flex flex-col gap-3">
       <Link
-        href="/"
+        href="/matematik"
         className="-ml-2 inline-flex min-h-11 w-fit items-center gap-1 rounded-md px-2 text-sm font-semibold text-primary transition-colors duration-150 hover:bg-accent"
       >
         <ChevronLeft className="size-5" aria-hidden="true" />
@@ -72,7 +72,7 @@ export default async function PantasPage({ searchParams }: Props) {
         {generatedSet.babKod.map((k) => (
           <ChapterChip key={k} kod={k} />
         ))}
-        <Link href="/" className="text-xs font-semibold text-primary underline-offset-2 hover:underline">
+        <Link href="/matematik" className="text-xs font-semibold text-primary underline-offset-2 hover:underline">
           Jana baru
         </Link>
       </p>

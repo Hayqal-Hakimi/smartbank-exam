@@ -23,7 +23,7 @@ export default function TermaPage() {
       <section className="flex flex-col gap-2 rounded-lg border bg-surface p-3">
         <h2 className="text-sm font-semibold">1. Perkhidmatan</h2>
         <p className="text-xs leading-relaxed text-muted">
-          SmartBank Study menyediakan bank soalan SPM Matematik Tingkatan 4 dan 5, penjanaan set latihan serta
+          SmartBank Study menyediakan bank soalan SPM bagi subjek teras yang tersedia, penjanaan set latihan serta
           PDF untuk kegunaan pembelajaran peribadi. Akses akaun menggunakan log masuk Google.
         </p>
       </section>

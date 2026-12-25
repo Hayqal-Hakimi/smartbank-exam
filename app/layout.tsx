@@ -9,8 +9,8 @@ const geist = Geist({
 })
 
 export const metadata: Metadata = {
-  title: 'SmartBank Study — Bank Soalan SPM Matematik',
-  description: 'Bank soalan SPM Matematik Tingkatan 4 dan 5: 19 kod bab (T1–T3, T4, T5), tapis ikut bab dan jenis, bina set latihan.',
+  title: 'SmartBank Study — Bank Soalan Sebenar',
+  description: 'Praktik soalan ikut subjek.',
   generator: 'v0.app',
 }
 

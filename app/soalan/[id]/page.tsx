@@ -53,7 +53,7 @@ export default async function QuestionPage({ params, searchParams }: Props) {
   if (!q) notFound()
 
   let navIds: string[] = []
-  let backHref = '/'
+  let backHref = '/matematik'
   let backLabel = 'Soalan Pantas'
 
   const session = await auth()
@@ -69,7 +69,7 @@ export default async function QuestionPage({ params, searchParams }: Props) {
     })
     if (generatedSet) {
       navIds = generatedSet.items.map((i) => i.questionId)
-      backHref = generatedSet.mode === 'SET' ? `/set/hasil?id=${encodeURIComponent(setId)}` : `/pantas?id=${encodeURIComponent(setId)}`
+      backHref = generatedSet.mode === 'SET' ? `/matematik/set/hasil?id=${encodeURIComponent(setId)}` : `/pantas?id=${encodeURIComponent(setId)}`
       backLabel = generatedSet.mode === 'SET' ? 'Set Soalan' : 'Soalan Pantas'
     }
   }

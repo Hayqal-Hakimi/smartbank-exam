@@ -136,7 +136,7 @@ export function SetBuilder({ initialChapters, initialAccount }: Props) {
         if (data.quota) {
           setAccount((prev) => (prev ? { ...prev, quota: data.quota } : prev))
         }
-        router.push(`/set/hasil?id=${encodeURIComponent(data.setId)}`)
+        router.push(`/matematik/set/hasil?id=${encodeURIComponent(data.setId)}`)
         return
       }
 

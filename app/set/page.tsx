@@ -1,11 +1,5 @@
-import type { Metadata } from 'next'
-import { SetBuilder } from '@/components/set/set-builder'
-import { getInitialSkrin1Data } from '@/lib/initial-data'
+import { redirect } from 'next/navigation'
 
-export const dynamic = 'force-dynamic'
-export const metadata: Metadata = { title: 'Set Soalan — SmartBank Study' }
-
-export default async function SetPage() {
-  const { initialChapters, initialAccount } = await getInitialSkrin1Data()
-  return <SetBuilder initialChapters={initialChapters} initialAccount={initialAccount} />
+export default function LegacySetPage() {
+  redirect('/matematik/set')
 }

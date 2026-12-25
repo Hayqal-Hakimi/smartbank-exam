@@ -5,17 +5,28 @@ import { usePathname } from 'next/navigation'
 import { Layers, ListChecks, UserRound } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const TABS = [
-  { href: '/', label: 'Soalan Pantas', icon: ListChecks, match: (p: string) => p === '/' || p.startsWith('/soalan') },
-  { href: '/set', label: 'Set Soalan', icon: Layers, match: (p: string) => p.startsWith('/set') },
+const TABS_SUBJEK = [
+  { href: '/', label: 'Subjek', icon: Layers, match: (p: string) => p === '/' },
+]
+
+const TABS_MATEMATIK = [
+  {
+    href: '/matematik',
+    label: 'Soalan Pantas',
+    icon: ListChecks,
+    match: (p: string) => p === '/matematik' || p.startsWith('/soalan') || p.startsWith('/pantas'),
+  },
+  { href: '/matematik/set', label: 'Set Soalan', icon: Layers, match: (p: string) => p.startsWith('/matematik/set') },
 ]
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const onAkaun = pathname.startsWith('/akaun')
   const onAdmin = pathname.startsWith('/admin')
+  const diMatematik = pathname.startsWith('/matematik')
+  const tabs = diMatematik ? TABS_MATEMATIK : TABS_SUBJEK
   const modFokus =
-    pathname.startsWith('/soalan') || pathname.startsWith('/pantas') || pathname.startsWith('/set/hasil')
+    pathname.startsWith('/soalan') || pathname.startsWith('/pantas') || pathname.startsWith('/matematik/set/hasil')
 
   if (onAdmin) return <>{children}</>
 
@@ -37,12 +48,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </span>
             <span className="flex flex-col leading-tight">
               <span className="text-sm font-bold">SmartBank Study</span>
-              <span className="text-xs text-muted">SPM Matematik</span>
+              <span className="text-xs text-muted">Bank Soalan Sebenar</span>
             </span>
           </Link>
 
           <nav aria-label="Navigasi utama" className="hidden items-center gap-1 md:flex">
-            {TABS.map((tab) => {
+            {tabs.map((tab) => {
               const active = tab.match(pathname)
               const Icon = tab.icon
               return (
@@ -77,15 +88,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
       )}
 
-      <main className="flex flex-1 flex-col px-4 pt-4 pb-24 md:px-6 md:pt-6 md:pb-10">{children}</main>
+      <main className={cn('flex flex-1 flex-col px-4 pt-4 md:px-6 md:pt-6 md:pb-10', diMatematik ? 'pb-24' : 'pb-10')}>
+        {children}
+      </main>
 
-      {!modFokus && (
+      {!modFokus && diMatematik && (
       <nav
         aria-label="Navigasi utama"
         className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-md border-t bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <ul className="flex gap-2 p-2">
-          {TABS.map((tab) => {
+          {tabs.map((tab) => {
             const active = tab.match(pathname)
             const Icon = tab.icon
             return (

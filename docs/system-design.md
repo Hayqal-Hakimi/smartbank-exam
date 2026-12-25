@@ -16,8 +16,12 @@ Status: Reka bentuk asas pelaksanaan MVP
 
 ## 2. Aliran Pengguna Utama
 
-### A. Tab 1 — Soalan Pantas (`/` → `/pantas`)
-1. **Skrin 1 (`/`):**
+### 0. Hab Subjek (`/`)
+- `/` memaparkan **Pilih subjek** untuk enam subjek teras SPM: Matematik, Bahasa Melayu, Bahasa Inggeris, Sejarah, Pendidikan Islam, Sains.
+- Hanya **Matematik** tersedia sekarang (`Buka ›` → `/matematik`, dengan kiraan bab dan soalan aktif); lima subjek lain dipaparkan sebagai `Akan datang`.
+
+### A. Tab 1 — Soalan Pantas (`/matematik` → `/pantas`)
+1. **Skrin 1 (`/matematik`):**
    - **Carian kata kunci kamus:** Taip istilah (cth. `matriks`, `parabola`, `pythagoras`) → cadangkan dan tandakan kod bab sepadan (`T5-B2`, `T4-B1`, `T1-T3`). Istilah tidak dikenali direkodkan ke jadual `keyword_candidates`.
    - **Accordion Bab (tertutup lalai):** Pilih **2–3 bab** daripada 19 kod (`T1-T3`, `T4-B1..B10`, `T5-B1..B8`), lengkap dengan bilangan unit siap per bab.
    - **Pilih Jenis:** `Campur`, `Objektif`, atau `Subjektif` (dikunci sehingga ≥2 bab dipilih).
@@ -32,15 +36,15 @@ Status: Reka bentuk asas pelaksanaan MVP
      - `Campur`: **1 subjektif + 2–3 objektif / bab** (atau seimbang mengikut ketersediaan).
    - Senarai kad soalan + amaran awal jika ada unit `Tiada skema` + butang `Jana PDF` di bar bawah.
 
-### B. Tab 2 — Set Soalan (`/set` → `/set/hasil`)
-1. **Skrin 1 (`/set`):**
+### B. Tab 2 — Set Soalan (`/matematik/set` → `/matematik/set/hasil`)
+1. **Skrin 1 (`/matematik/set`):**
    - **Accordion Bab:** Pilih **1–6 bab** (tidak dibenarkan pilih semua 19 bab sekaligus).
    - **Pilih Jenis Set:**
      - `Subjektif` — sasaran **100 markah**
      - `Campur` — sasaran **100 markah**, objektif maksimum **20 soalan** (1 markah setiap satu)
      - `Objektif` — sasaran **40 soalan** (40 markah)
    - **Tapis Skema & Tapis RM10** (`Tahun`, `Negeri`).
-2. **Skrin 2 (`/set/hasil?id=<setId>`):**
+2. **Skrin 2 (`/matematik/set/hasil?id=<setId>`):**
    - Jika jumlah markah subjektif/campur tidak tepat 100, sistem menambah satu soalan seterusnya dan memaparkan nota di atas senarai: *"Soalan ditambah untuk melengkapkan markah — jumlah X markah"*. Jika korpus bagi pilihan tersebut kurang daripada 100 markah, sistem memulangkan semua unit layak beserta nota jujur jumlah markah tersedia.
    - Menyenaraikan unit `Tiada skema` di bahagian awal (jika ada).
    - Bar bawah: **`Jana PDF`** (semua pelan selagi ada kuota PDF) + **`Simpan set`** (pelan `RM10` sahaja).
