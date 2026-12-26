@@ -27,7 +27,6 @@ export const SUBJEK: Subjek[] = [
 const SUBJEK_BY_ID = Object.fromEntries(SUBJEK.map((s) => [s.id, s])) as Record<SubjekId, Subjek>
 
 export const KUKI_PENGENALAN = 'smartbank_pengenalan'
-export const TEMPOH_KUKI_PENGENALAN = 60 * 60 * 24 * 365
 
 // Susunan bila subjek lain aktif: Matematik di hujung supaya ia jatuh di bawah Sains.
 const SUSUNAN_SENARAI: SubjekId[] = [
