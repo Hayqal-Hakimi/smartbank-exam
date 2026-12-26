@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Geist } from 'next/font/google'
 import { AppShell } from '@/components/app-shell'
+import { SITE_URL } from '@/lib/config'
 import './globals.css'
 
 const geist = Geist({
@@ -9,9 +10,17 @@ const geist = Geist({
 })
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: 'SmartBank Study — Bank Soalan Sebenar',
-  description: 'Praktik soalan ikut subjek.',
+  description: 'Bank soalan Peperiksaan sebenar untuk praktik ikut subjek dan bab.',
   generator: 'v0.app',
+  openGraph: {
+    title: 'SmartBank Study — Bank Soalan Sebenar',
+    description: 'Bank soalan Peperiksaan sebenar untuk praktik ikut subjek dan bab.',
+    siteName: 'SmartBank Study',
+    locale: 'ms_MY',
+    type: 'website',
+  },
 }
 
 export const viewport: Viewport = {

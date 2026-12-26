@@ -126,3 +126,5 @@ export const TELEGRAM_CONFIG = {
 } as const
 
 export const DONATION_WHATSAPP_NUMBER = (process.env.WHATSAPP_DONATION_NUMBER || '').replace(/\D/g, '')
+
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://smartbank-study.kimq.workers.dev').replace(/\/+$/, '')
