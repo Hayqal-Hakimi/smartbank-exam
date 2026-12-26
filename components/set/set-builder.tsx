@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { ArrowLeft } from 'lucide-react'
 import { SET_TYPES, type SetType } from '@/lib/sets'
 import { PageTitle } from '@/components/shared'
 import { ChapterAccordion } from '@/components/chapter-accordion'
@@ -150,6 +152,13 @@ export function SetBuilder({ initialChapters, initialAccount }: Props) {
 
   return (
     <div className="flex flex-1 flex-col gap-4">
+      <Link
+        href="/"
+        className="inline-flex h-9 w-fit items-center gap-1.5 rounded-md border bg-surface px-3 text-[13px] font-semibold text-primary transition-[color,background-color,border-color,transform] duration-150 hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-safe:active:scale-[0.98] motion-reduce:transition-none"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        Laman utama
+      </Link>
       <PageTitle title="Set Soalan" description="Pilih 1–6 bab, pilih jenis set, kemudian lihat soalan." />
       <StepIndicator current={jenisSet ? 2 : 1} />
 

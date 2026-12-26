@@ -18,6 +18,7 @@ export type AccountClientProps = {
   transactionPlaces: readonly string[]
   paidPlanDurationDays: number
   whatsappUrl: string | null
+  whatsappMaklumBalasUrl: string | null
   user: {
     id: string
     name: string | null
@@ -79,6 +80,7 @@ export function AkaunClient({
   transactionPlaces,
   paidPlanDurationDays,
   whatsappUrl,
+  whatsappMaklumBalasUrl,
   user,
   quota: initialQuota,
   devices: initialDevices,
@@ -534,6 +536,28 @@ export function AkaunClient({
             className="flex min-h-11 items-center justify-center rounded-md bg-whatsapp px-3 text-sm font-semibold text-white"
           >
             Hubungi WhatsApp
+          </a>
+        )}
+      </section>
+
+      <section
+        aria-labelledby="maklum-balas-tajuk"
+        className="flex flex-col gap-2 rounded-lg border bg-surface p-3"
+      >
+        <h2 id="maklum-balas-tajuk" className="text-base font-semibold">
+          Maklum balas
+        </h2>
+        <p className="text-xs leading-relaxed text-muted">
+          Ada cadangan penambahbaikan atau terjumpa pepijat? Maklumkan kepada kami melalui WhatsApp.
+        </p>
+        {whatsappMaklumBalasUrl && (
+          <a
+            href={whatsappMaklumBalasUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-11 items-center justify-center rounded-md bg-whatsapp px-3 text-sm font-semibold text-white"
+          >
+            Maklum balas melalui WhatsApp
           </a>
         )}
       </section>

@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { ArrowLeft } from 'lucide-react'
 import { PageTitle } from '@/components/shared'
 import { ChapterAccordion } from '@/components/chapter-accordion'
 import { JenisPicker, type JenisOpsyen } from '@/components/jenis-picker'
@@ -159,6 +161,13 @@ export function ChapterList({ initialChapters, initialAccount }: Props) {
 
   return (
     <div className="flex flex-1 flex-col gap-4">
+      <Link
+        href="/"
+        className="inline-flex h-9 w-fit items-center gap-1.5 rounded-md border bg-surface px-3 text-[13px] font-semibold text-primary transition-[color,background-color,border-color,transform] duration-150 hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-safe:active:scale-[0.98] motion-reduce:transition-none"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        Laman utama
+      </Link>
       <PageTitle
         title="Soalan Pantas"
         description="Pilih 1–3 bab, pilih jenis soalan, kemudian lihat soalan."

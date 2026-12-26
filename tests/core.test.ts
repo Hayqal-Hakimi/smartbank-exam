@@ -7,6 +7,7 @@ import { zumAwalLebarPenuh } from '../lib/imej-zum'
 import { formatWaktuMY } from '../lib/format'
 import { pdfProgressTotals, pdfRowState, pickCutRow, type PdfProgress } from '../lib/pdf-browser'
 import { formatAdminPaymentDm, signQrToken, verifyQrToken } from '../lib/telegram'
+import { normalisasiSubjek, susunanSenarai } from '../lib/subjek'
 
 const NOW = new Date('2026-12-23T12:00:00.000Z')
 const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3600 * 1000)
@@ -468,6 +469,19 @@ const hoursAhead = (h: number) => new Date(NOW.getTime() + h * 3600 * 1000)
   assert.equal(isAdminUser({ email: 'admin@smartbank.local', role: 'USER' }, adminList), true)
   assert.equal(isAdminUser({ email: 'biasa@smartbank.local', role: 'ADMIN' }, adminList), true)
   assert.equal(isAdminUser({ email: 'biasa@smartbank.local', role: 'USER' }, adminList), false)
+
+  // Subjek laman utama: id tidak sah jatuh ke Matematik; subjek aktif tidak disenaraikan lagi, Matematik di hujung bila subjek lain aktif.
+  assert.equal(normalisasiSubjek(undefined), 'matematik')
+  assert.equal(normalisasiSubjek('bm'), 'matematik')
+  assert.equal(normalisasiSubjek('bahasa-melayu'), 'bahasa-melayu')
+  assert.deepEqual(
+    susunanSenarai('bahasa-melayu').map((s) => s.kod),
+    ['BI', 'SEJ', 'PI', 'SAINS', 'MAT'],
+  )
+  assert.deepEqual(
+    susunanSenarai('matematik').map((s) => s.kod),
+    ['BM', 'BI', 'SEJ', 'PI', 'SAINS'],
+  )
 }
 
 console.log('Semua ujian unit teras (kuota tetap 3 pelan, admin tanpa had, R2, kamus, bab, set-generator, zum, PDF) LULUS!')

@@ -25,10 +25,15 @@ const WHATSAPP_DONATION_URL = DONATION_WHATSAPP_NUMBER
   ? `https://wa.me/${DONATION_WHATSAPP_NUMBER}?text=${encodeURIComponent('Hai, saya berminat untuk menyumbang kepada SmartBank Study.')}`
   : null
 
+const WHATSAPP_MAKLUM_BALAS_URL = DONATION_WHATSAPP_NUMBER
+  ? `https://wa.me/${DONATION_WHATSAPP_NUMBER}?text=${encodeURIComponent('Saya ingin memberi maklum balas pada laman web anda , seperti penambahbaikan atau bug yang terjadi')}`
+  : null
+
 const PAYMENT_PROPS = {
   transactionPlaces: TRANSACTION_PLACES,
   paidPlanDurationDays: APP_CONFIG.paidPlanDurationDays,
   whatsappUrl: WHATSAPP_DONATION_URL,
+  whatsappMaklumBalasUrl: WHATSAPP_MAKLUM_BALAS_URL,
 } as const
 
 export default async function AkaunPage() {
