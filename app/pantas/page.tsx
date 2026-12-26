@@ -137,6 +137,14 @@ export default async function PantasPage({ searchParams }: Props) {
       <p className="text-xs leading-relaxed text-muted">
         {`Bab terlibat: ${generatedSet.babKod.map((k) => getChapter(k)?.nama ?? k).join(' · ')}`}
       </p>
+
+      <p className="text-xs leading-relaxed text-muted">
+        Jika terjumpa kertas yang mempunyai kerosakan yang fatal, sila screenshot, dan laporkan di{' '}
+        <Link href="/akaun#maklum-balas" className="font-semibold text-primary underline underline-offset-2">
+          maklum balas
+        </Link>
+        .
+      </p>
     </div>
   )
 }

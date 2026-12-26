@@ -554,6 +554,7 @@ export function AkaunClient({
       </section>
 
       <section
+        id="maklum-balas"
         aria-labelledby="maklum-balas-tajuk"
         className="flex flex-col gap-2 rounded-lg border bg-surface p-3"
       >
