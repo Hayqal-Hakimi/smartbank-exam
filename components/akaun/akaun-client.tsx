@@ -428,7 +428,11 @@ export function AkaunClient({
         </StepRow>
 
         <StepRow num={2} tajuk="Buka Telegram & terima QR">
-          {telegramLinks[selectedPlan] ? (
+          {!authenticated ? (
+            <p className="rounded-md border border-dashed px-3 py-2 text-xs text-muted">
+              Log masuk dengan Google dahulu untuk buka Telegram dan terima QR.
+            </p>
+          ) : telegramLinks[selectedPlan] ? (
             <a
               href={telegramLinks[selectedPlan]!}
               target="_blank"
