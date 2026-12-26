@@ -2,7 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { Check, LogOut, Smartphone, Trash2 } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { ArrowLeft, Check, LogOut, Smartphone, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LockNote, SectionHeading } from '@/components/shared'
 import { fingerprintHeaders } from '@/lib/fingerprint'
@@ -89,6 +90,7 @@ export function AkaunClient({
   payments: initialPayments,
   plans,
 }: AccountClientProps) {
+  const router = useRouter()
   const [quota, setQuota] = useState(initialQuota)
   const [selectedPlan, setSelectedPlan] = useState<'PRO' | 'MAX'>('MAX')
   const [transactionRef, setTransactionRef] = useState('')
@@ -179,7 +181,18 @@ export function AkaunClient({
     <div className="flex flex-col gap-4 md:mx-auto md:w-full md:max-w-2xl">
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="text-xl font-semibold">{`Pelan: ${quota.policy.nama}`}</h1>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => (window.history.length > 1 ? router.back() : router.push('/'))}
+              aria-label="Kembali"
+              title="Kembali"
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border bg-surface text-primary transition-[color,background-color,border-color,transform] duration-150 hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-safe:active:scale-[0.98] motion-reduce:transition-none"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+            </button>
+            <h1 className="text-xl font-semibold">{`Pelan: ${quota.policy.nama}`}</h1>
+          </div>
           {user?.role === 'ADMIN' && (
             <Link href="/admin" className="text-xs font-semibold text-primary underline">
               Panel Admin
