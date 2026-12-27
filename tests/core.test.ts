@@ -211,12 +211,12 @@ const hoursAhead = (h: number) => new Date(NOW.getTime() + h * 3600 * 1000)
     ],
     new Date('2026-01-01T00:00:00Z'),
   )
-  assert.ok(manifest.q1?.soalan?.includes('X-Amz-Expires=300'))
-  assert.ok(manifest.q1?.skema?.includes('X-Amz-Expires=300'))
-  assert.ok(manifest.q2?.soalan?.includes('X-Amz-Expires=300'))
+  assert.ok(manifest.q1?.soalan?.includes('X-Amz-Expires=600'))
+  assert.ok(manifest.q1?.skema?.includes('X-Amz-Expires=600'))
+  assert.ok(manifest.q2?.soalan?.includes('X-Amz-Expires=600'))
   assert.equal(manifest.q2?.skema, undefined)
   assert.equal(manifest.q3, undefined)
-  assert.equal(R2_PDF_MANIFEST_EXPIRY_SECONDS, 300)
+  assert.equal(R2_PDF_MANIFEST_EXPIRY_SECONDS, 600)
   delete process.env.R2_ACCESS_KEY_ID
   assert.equal(signedR2GetUrl('x'), null)
   if (prev.id === undefined) delete process.env.R2_ACCESS_KEY_ID; else process.env.R2_ACCESS_KEY_ID = prev.id

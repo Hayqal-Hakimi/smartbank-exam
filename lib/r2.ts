@@ -4,7 +4,7 @@ const R2_REGION = 'auto'
 const R2_SERVICE = 's3'
 const R2_SIGNED_EXPIRY_SECONDS = 120
 // TTL URL R2 dalam manifest PDF — cukup untuk jana 2 PDF dalam pelayar.
-export const R2_PDF_MANIFEST_EXPIRY_SECONDS = 300
+export const R2_PDF_MANIFEST_EXPIRY_SECONDS = 600
 // R2 private: route /api/imej menyuntik setId untuk semakan pemilikan set.
 const IMEJ_QUERY_SKEMA = 'skema'
 
