@@ -30,15 +30,16 @@ const nextAuth = NextAuth({
     async session({ session, user }) {
       if (session.user) {
         session.user.id = user.id
-        const dbUser = await prisma.user.findUnique({
-          where: { id: user.id },
-          select: { plan: true, planExpiresAt: true, role: true, email: true },
-        })
+        const dbUser = user as typeof user & {
+          plan?: PlanTier
+          planExpiresAt?: Date | null
+          role?: UserRole
+        }
         const isEnvAdmin =
-          Boolean(dbUser?.email) && APP_CONFIG.adminEmails.includes(dbUser!.email!.toLowerCase())
-        session.user.plan = (dbUser?.plan ?? 'PERCUMA') as PlanTier
-        session.user.planExpiresAt = dbUser?.planExpiresAt?.toISOString() ?? null
-        session.user.role = (isEnvAdmin ? 'ADMIN' : (dbUser?.role ?? 'USER')) as UserRole
+          Boolean(dbUser.email) && APP_CONFIG.adminEmails.includes(dbUser.email.toLowerCase())
+        session.user.plan = dbUser.plan ?? 'PERCUMA'
+        session.user.planExpiresAt = dbUser.planExpiresAt?.toISOString() ?? null
+        session.user.role = isEnvAdmin ? 'ADMIN' : (dbUser.role ?? 'USER')
       }
       return session
     },

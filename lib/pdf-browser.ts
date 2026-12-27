@@ -1,6 +1,7 @@
 'use client'
 
 import { PDFDocument, PageSizes, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
+import { APP_CONFIG } from '@/lib/config'
 import type { PdfManifest } from '@/lib/r2'
 
 export type PdfQuestionItem = {
@@ -86,6 +87,68 @@ async function fetchJpgBytes(url: string | undefined): Promise<ArrayBuffer> {
     throw new Error(`Gagal muat imej (${res.status})`)
   }
   return res.arrayBuffer()
+}
+
+const PDF_DOWNLOAD_CONCURRENCY = Math.max(
+  1,
+  Math.floor(Number(APP_CONFIG.pdfDownloadConcurrency) || 4),
+)
+
+function createImagePrefetcher(urls: Array<string | undefined>, concurrency: number) {
+  const queue = Array.from(new Set(urls.filter((u): u is string => Boolean(u))))
+  const pending = new Map<string, Promise<ArrayBuffer>>()
+  let next = 0
+  const pump = () => {
+    while (pending.size < concurrency && next < queue.length) {
+      const url = queue[next++]
+      const promise = fetchJpgBytes(url)
+      promise.catch(() => {})
+      pending.set(url, promise)
+    }
+  }
+  pump()
+  return (url: string | undefined): Promise<ArrayBuffer> => {
+    if (!url) return fetchJpgBytes(url)
+    const promise = pending.get(url)
+    if (promise) {
+      pending.delete(url)
+      pump()
+      return promise
+    }
+    return fetchJpgBytes(url)
+  }
+}
+
+function detectImageKind(bytes: ArrayBuffer): 'jpeg' | 'png' | 'webp' | 'unknown' {
+  const v = new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 12))
+  if (v.length >= 3 && v[0] === 0xff && v[1] === 0xd8 && v[2] === 0xff) return 'jpeg'
+  if (
+    v.length >= 8 &&
+    v[0] === 0x89 &&
+    v[1] === 0x50 &&
+    v[2] === 0x4e &&
+    v[3] === 0x47 &&
+    v[4] === 0x0d &&
+    v[5] === 0x0a &&
+    v[6] === 0x1a &&
+    v[7] === 0x0a
+  ) {
+    return 'png'
+  }
+  if (
+    v.length >= 12 &&
+    v[0] === 0x52 &&
+    v[1] === 0x49 &&
+    v[2] === 0x46 &&
+    v[3] === 0x46 &&
+    v[8] === 0x57 &&
+    v[9] === 0x45 &&
+    v[10] === 0x42 &&
+    v[11] === 0x50
+  ) {
+    return 'webp'
+  }
+  return 'unknown'
 }
 
 function safeAscii(text: string): string {
@@ -224,7 +287,9 @@ function detectBlankBands(bitmap: ImageBitmap): BlankBand[] {
 
 /** Lukis imej JPG penuh lebar halaman; potong sambung ke halaman seterusnya pada jalur putih. */
 async function drawJpgFlow(flow: FlowState, jpgBytes: ArrayBuffer, label: string) {
-  const bitmap = await createImageBitmap(new Blob([jpgBytes], { type: 'image/jpeg' }))
+  const kind = detectImageKind(jpgBytes)
+  const mime = kind === 'png' ? 'image/png' : kind === 'webp' ? 'image/webp' : 'image/jpeg'
+  const bitmap = await createImageBitmap(new Blob([jpgBytes], { type: mime }))
   try {
     if (!flow.page) startFlowPage(flow)
     const scale = flow.contentWidth / bitmap.width
@@ -236,6 +301,20 @@ async function drawJpgFlow(flow: FlowState, jpgBytes: ArrayBuffer, label: string
       if (flow.y - MARGIN_BOTTOM - HEADER_LINE < drawnHeight) startFlowPage(flow)
     } else if (flow.y - MARGIN_BOTTOM - HEADER_LINE < MIN_FIRST_SLICE_HEIGHT) {
       startFlowPage(flow)
+    }
+
+    if (fitsPage && (kind === 'jpeg' || kind === 'png')) {
+      drawFlowHeader(flow, label)
+      const embedded =
+        kind === 'jpeg' ? await flow.doc.embedJpg(jpgBytes) : await flow.doc.embedPng(jpgBytes)
+      flow.page!.drawImage(embedded, {
+        x: MARGIN_X,
+        y: flow.y - drawnHeight,
+        width: flow.contentWidth,
+        height: drawnHeight,
+      })
+      flow.y -= drawnHeight + QUESTION_GAP
+      return
     }
 
     const bands = fitsPage ? [] : detectBlankBands(bitmap)
@@ -312,6 +391,16 @@ export async function generateBrowserPdfs(
 
   report('soalan')
 
+  const loadImage = createImagePrefetcher(
+    [
+      ...payload.items.map((item) => options.manifest[item.id]?.soalan),
+      ...payload.items
+        .filter((q) => q.jenis === 'subjektif' && q.adaSkema)
+        .map((item) => options.manifest[item.id]?.skema),
+    ],
+    PDF_DOWNLOAD_CONCURRENCY,
+  )
+
   // 1. Bina PDF Soalan
   const soalanDoc = await PDFDocument.create()
   const font = await soalanDoc.embedFont(StandardFonts.Helvetica)
@@ -381,7 +470,7 @@ export async function generateBrowserPdfs(
       `Soalan ${item.turutan} | ${item.babUtama} | ${item.jenis === 'objektif' ? 'Objektif (1 markah)' : `${item.markah} markah`} | ${item.paparanKertas}${item.nomborSoalan ? ` #${item.nomborSoalan}` : ''}`,
     )
     try {
-      const jpgBytes = await fetchJpgBytes(options.manifest[item.id]?.soalan)
+      const jpgBytes = await loadImage(options.manifest[item.id]?.soalan)
       await drawJpgFlow(soalanFlow, jpgBytes, header)
     } catch {
       drawFlowHeader(soalanFlow, header)
@@ -444,7 +533,7 @@ export async function generateBrowserPdfs(
       `Skema Soalan ${item.turutan} | ${item.babUtama} | ${item.paparanKertas}${item.nomborSoalan ? ` #${item.nomborSoalan}` : ''}`,
     )
     try {
-      const jpgBytes = await fetchJpgBytes(options.manifest[item.id]?.skema)
+      const jpgBytes = await loadImage(options.manifest[item.id]?.skema)
       await drawJpgFlow(skemaFlow, jpgBytes, header)
     } catch {
       drawFlowHeader(skemaFlow, header)

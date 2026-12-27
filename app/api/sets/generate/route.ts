@@ -81,6 +81,25 @@ export async function POST(request: NextRequest) {
             ...(data.jenis !== 'campur' ? { jenis: data.jenis } : {}),
             ...(data.hanyaSkema ? { jawapanStatus: 'ada_skema' as const } : {}),
           },
+          select: {
+            id: true,
+            kertas: true,
+            paparanKertas: true,
+            sumber: true,
+            tahun: true,
+            negeri: true,
+            nomborSoalan: true,
+            jenis: true,
+            babUtama: true,
+            babSampingan: true,
+            markah: true,
+            jawapanStatus: true,
+            jawapanHuruf: true,
+            puncaTiada: true,
+            imejKey: true,
+            skemaKey: true,
+            bercampur: true,
+          },
         })
 
         const selection = selectQuestionsForSet(candidates, {

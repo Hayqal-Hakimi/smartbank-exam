@@ -188,6 +188,8 @@ export function computeQuotaSummary(params: {
 }
 
 export function getClientIp(headers: Headers): string | null {
+  const cfIp = headers.get('cf-connecting-ip')?.trim()
+  if (cfIp) return cfIp.slice(0, 64)
   const forwarded = headers.get('x-forwarded-for')
   if (forwarded) {
     const ip = forwarded.split(',')[0]?.trim()
@@ -202,36 +204,52 @@ type QuotaDb = Pick<Prisma.TransactionClient, 'usageEvent' | 'userDevice'>
 async function resolveSharedDeviceScope(
   db: QuotaDb,
   params: { deviceToken?: string | null; fingerprint?: string | null },
-): Promise<{ deviceTokens: string[]; anchorAt: Date | null }> {
+): Promise<{ deviceTokens: string[]; fingerprints: string[]; anchorAt: Date | null }> {
   const or: Prisma.UserDeviceWhereInput[] = []
   if (params.deviceToken) or.push({ deviceToken: params.deviceToken })
   if (params.fingerprint) or.push({ fingerprint: params.fingerprint })
-  if (or.length === 0) return { deviceTokens: [], anchorAt: null }
+  const fingerprints = new Set<string>()
+  if (params.fingerprint) fingerprints.add(params.fingerprint)
+  if (or.length === 0) {
+    return { deviceTokens: [], fingerprints: Array.from(fingerprints), anchorAt: null }
+  }
 
   const rows = await db.userDevice.findMany({
-    where: { OR: or },
-    select: { deviceToken: true, createdAt: true },
+    where: { OR: or, revokedAt: null },
+    select: { deviceToken: true, fingerprint: true, createdAt: true },
   })
   const deviceTokens = Array.from(new Set(rows.map((r) => r.deviceToken)))
+  for (const row of rows) {
+    if (row.fingerprint) fingerprints.add(row.fingerprint)
+  }
   const anchorAt = rows.reduce<Date | null>(
     (min, r) => (!min || r.createdAt < min ? r.createdAt : min),
     null,
   )
-  return { deviceTokens, anchorAt }
+  return { deviceTokens, fingerprints: Array.from(fingerprints), anchorAt }
 }
 
-/** Kuota PERCUMA PANTAS/SET dikongsi pada aras peranti (event akaun lain pada token peranti sama). */
+/** Kuota PERCUMA PANTAS/SET dikongsi pada aras peranti (event akaun lain pada token/fingerprint sama). */
 async function findSharedFreeEvents(
   db: QuotaDb,
-  params: { userId: string; deviceTokens: string[]; windowStart: Date; now: Date },
+  params: {
+    userId: string
+    deviceTokens: string[]
+    fingerprints: string[]
+    windowStart: Date
+    now: Date
+  },
 ): Promise<Array<{ action: UsageAction; createdAt: Date }>> {
-  if (params.deviceTokens.length === 0) return []
+  const or: Prisma.UsageEventWhereInput[] = []
+  if (params.deviceTokens.length > 0) or.push({ deviceId: { in: params.deviceTokens } })
+  if (params.fingerprints.length > 0) or.push({ fingerprint: { in: params.fingerprints } })
+  if (or.length === 0) return []
   return db.usageEvent.findMany({
     where: {
       userId: { not: params.userId },
       action: { in: ['PANTAS_GENERATED', 'SET_GENERATED'] },
       planAtTime: 'PERCUMA',
-      deviceId: { in: params.deviceTokens },
+      OR: or,
       createdAt: { gte: params.windowStart, lte: params.now },
     },
     select: { action: true, createdAt: true },
@@ -271,12 +289,14 @@ export async function getUserQuotaStatus(
   })
 
   let deviceTokens: string[] = []
+  let fingerprints: string[] = []
   if (effectivePlan === 'PERCUMA') {
     const scope = await resolveSharedDeviceScope(prisma, {
       deviceToken: opts?.deviceToken,
       fingerprint: opts?.fingerprint,
     })
     deviceTokens = scope.deviceTokens
+    fingerprints = scope.fingerprints
     if (scope.anchorAt && scope.anchorAt < anchorAt) anchorAt = scope.anchorAt
   }
 
@@ -291,7 +311,7 @@ export async function getUserQuotaStatus(
       select: { action: true, createdAt: true },
       orderBy: { createdAt: 'asc' },
     }),
-    findSharedFreeEvents(prisma, { userId, deviceTokens, windowStart, now }),
+    findSharedFreeEvents(prisma, { userId, deviceTokens, fingerprints, windowStart, now }),
   ])
 
   return computeQuotaSummary({
@@ -327,10 +347,23 @@ async function ensureDeviceAllowed(
     },
   })
 
+  const cooldownMs = APP_CONFIG.deviceUnlinkCooldownHours * 3600 * 1000
   if (existing) {
+    if (existing.revokedAt) {
+      const cooldownEndsAt = existing.revokedAt.getTime() + cooldownMs
+      if (params.now.getTime() < cooldownEndsAt) {
+        const hoursLeft = Math.ceil((cooldownEndsAt - params.now.getTime()) / 3600000)
+        throw new QuotaError(
+          'DEVICE_CAP_REACHED',
+          `Peranti ini baru dinyahpaut. Pautan semula dibenarkan selepas cooldown tamat (${hoursLeft} jam lagi).`,
+          403,
+        )
+      }
+    }
     await tx.userDevice.update({
       where: { id: existing.id },
       data: {
+        revokedAt: null,
         lastSeenAt: params.now,
         lastIp: params.ipAddress ?? existing.lastIp,
         userAgent: params.userAgent?.slice(0, 200) ?? existing.userAgent,
@@ -343,6 +376,7 @@ async function ensureDeviceAllowed(
   // Had akaun berbeza per peranti: akaun baharu ke-(max+1) masih boleh log masuk tetapi jana disekat.
   const linked = await tx.userDevice.findMany({
     where: {
+      revokedAt: null,
       OR: [
         { deviceToken: params.deviceToken },
         ...(params.fingerprint ? [{ fingerprint: params.fingerprint }] : []),
@@ -362,8 +396,12 @@ async function ensureDeviceAllowed(
     )
   }
 
+  const cooldownCutoff = new Date(params.now.getTime() - cooldownMs)
   const activeCount = await tx.userDevice.count({
-    where: { userId: params.userId },
+    where: {
+      userId: params.userId,
+      OR: [{ revokedAt: null }, { revokedAt: { gt: cooldownCutoff } }],
+    },
   })
 
   if (activeCount >= APP_CONFIG.maxDevicesPerUser) {
@@ -433,6 +471,14 @@ export async function consumeQuotaAndRun<T>(
       }
     }
 
+    const lockSource = (params.deviceToken ?? params.fingerprint)?.trim().toLowerCase()
+    if (lockSource) {
+      await tx.$queryRawUnsafe(
+        `SELECT pg_advisory_xact_lock(hashtext('sb_device:' || $1))::text AS lock`,
+        lockSource,
+      )
+    }
+
     await ensureDeviceAllowed(tx, {
       userId: params.userId,
       deviceToken: params.deviceToken ?? null,
@@ -452,12 +498,14 @@ export async function consumeQuotaAndRun<T>(
     })
 
     let deviceTokens: string[] = []
+    let fingerprints: string[] = []
     if (effectivePlan === 'PERCUMA') {
       const scope = await resolveSharedDeviceScope(tx, {
         deviceToken: params.deviceToken,
         fingerprint: params.fingerprint,
       })
       deviceTokens = scope.deviceTokens
+      fingerprints = scope.fingerprints
       if (scope.anchorAt && scope.anchorAt < anchorAt) anchorAt = scope.anchorAt
     }
 
@@ -474,6 +522,7 @@ export async function consumeQuotaAndRun<T>(
       findSharedFreeEvents(tx, {
         userId: params.userId,
         deviceTokens,
+        fingerprints,
         windowStart,
         now,
       }),

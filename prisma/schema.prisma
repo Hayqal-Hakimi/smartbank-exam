@@ -149,7 +149,6 @@ model Question {
   setItems GeneratedSetItem[]
 
   @@index([babUtama, jenis, jawapanStatus])
-  @@index([tahun, negeri])
   @@index([aktif])
   @@map("questions")
 }
@@ -161,8 +160,6 @@ model GeneratedSet {
   jenis         SetKind
   babKod        String[]
   hanyaSkema    Boolean  @default(false)
-  tapisTahun    Int?
-  tapisNegeri   String?
   sasaranMarkah Int?
   jumlahMarkah  Int
   notaTambahan  String?
@@ -219,6 +216,8 @@ model UsageEvent {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, action, createdAt])
+  @@index([fingerprint, createdAt])
+  @@index([ipAddress, createdAt])
   @@map("usage_events")
 }
 
@@ -231,6 +230,7 @@ model UserDevice {
   lastIp      String?
   lastSeenAt  DateTime @default(now())
   createdAt   DateTime @default(now())
+  revokedAt   DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

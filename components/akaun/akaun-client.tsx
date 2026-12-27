@@ -100,6 +100,7 @@ export function AkaunClient({
   const [payErr, setPayErr] = useState<string | null>(null)
   const [payments, setPayments] = useState(initialPayments)
   const [devices, setDevices] = useState(initialDevices)
+  const [deviceErr, setDeviceErr] = useState<string | null>(null)
   const [savedSets, setSavedSets] = useState(initialSavedSets)
 
   useEffect(() => {
@@ -164,10 +165,14 @@ export function AkaunClient({
   }
 
   async function handleDeleteDevice(id: string) {
+    setDeviceErr(null)
     const res = await fetch(`/api/devices?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
     if (res.ok) {
       setDevices(devices.filter((d) => d.id !== id))
+      return
     }
+    const data = await res.json().catch(() => null)
+    setDeviceErr(data?.error || 'Gagal membuang peranti. Cuba lagi.')
   }
 
   async function handleDeleteSavedSet(id: string) {
@@ -359,6 +364,11 @@ export function AkaunClient({
           <SectionHeading aside={<span className="text-xs text-muted tabular-nums">{`${devices.length}/${maxDevices}`}</span>}>
             <span id="peranti">Peranti aktif</span>
           </SectionHeading>
+          {deviceErr && (
+            <p role="alert" className="text-xs text-danger">
+              {deviceErr}
+            </p>
+          )}
           {devices.length === 0 ? (
             <p className="text-xs text-muted">Tiada rekod peranti lagi. Rekod dijana apabila anda mencipta set.</p>
           ) : (

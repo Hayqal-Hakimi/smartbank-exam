@@ -9,6 +9,7 @@ import {
   NILAI_KUKI_PENGENALAN,
   SUBJEK,
   normalisasiSubjek,
+  sudahLihatPengenalan,
   subjekById,
   susunanSenarai,
   type SubjekId,
@@ -141,15 +142,13 @@ function KotakPengenalan() {
 }
 
 type Props = {
-  subjekAwal?: string
-  introAwal: boolean
   jumlahSoalan: number
   bilanganBab: number
 }
 
-export function PilihSubjek({ subjekAwal, introAwal, jumlahSoalan, bilanganBab }: Props) {
-  const [aktif, setAktif] = useState<SubjekId>(() => normalisasiSubjek(subjekAwal))
-  const [intro, setIntro] = useState(introAwal)
+export function PilihSubjek({ jumlahSoalan, bilanganBab }: Props) {
+  const [aktif, setAktif] = useState<SubjekId>(() => normalisasiSubjek(undefined))
+  const [intro, setIntro] = useState(false)
   const [umum, setUmum] = useState('')
   const heroRef = useRef<HTMLElement>(null)
   const senaraiRef = useRef<HTMLElement>(null)
@@ -161,8 +160,14 @@ export function PilihSubjek({ subjekAwal, introAwal, jumlahSoalan, bilanganBab }
   const labelSenarai = intro ? 'SENARAI SUBJEK' : 'SUBJEK LAIN'
 
   useEffect(() => {
-    setAktif(normalisasiSubjek(subjekAwal))
-  }, [subjekAwal])
+    const param = new URLSearchParams(window.location.search).get('subjek') ?? undefined
+    setAktif(normalisasiSubjek(param))
+    const cookie = document.cookie
+      .split('; ')
+      .find((c) => c.startsWith(`${KUKI_PENGENALAN}=`))
+      ?.split('=')[1]
+    setIntro(!param && !sudahLihatPengenalan(cookie))
+  }, [])
 
   useEffect(() => {
     function padaPopstate() {

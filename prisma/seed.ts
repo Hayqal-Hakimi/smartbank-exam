@@ -72,6 +72,13 @@ function formatPaparanKertas(kertas: string, sumber: string, jenis: QuestionKind
 }
 
 async function main() {
+  if (!process.argv.includes('--i-know-this-disables-active-questions')) {
+    console.error(
+      'Seed dibatalkan: seed menetapkan semua app.questions aktif=false dan mengaktifkan semula baris daripada public.unit (termasuk pendua/pembetulan lama). Jalankan semula dengan: pnpm db:seed -- --i-know-this-disables-active-questions',
+    )
+    process.exit(1)
+  }
+
   const rows = await prisma.$queryRawUnsafe<RawUnitRow[]>(`
     SELECT
       unit_id,

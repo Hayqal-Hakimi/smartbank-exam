@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
+import { auth } from '@/auth'
 import { handleApiError } from '@/lib/api-helpers'
 import { searchChapterKeywords } from '@/lib/kamus'
 import { prisma } from '@/lib/prisma'
@@ -10,6 +11,11 @@ const keywordSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
+    const session = await auth()
+    if (!session?.user) {
+      return NextResponse.json({ error: 'Sila log masuk untuk meneruskan.' }, { status: 401 })
+    }
+
     const body = await request.json().catch(() => null)
     const { term } = keywordSchema.parse(body)
     const result = searchChapterKeywords(term)

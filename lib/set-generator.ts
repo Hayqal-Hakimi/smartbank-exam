@@ -92,6 +92,10 @@ function takeBalancedByChapter(
   return picked
 }
 
+export function effectiveMarks(q: Pick<QuestionCandidate, 'jenis' | 'markah'>): number {
+  return q.jenis === 'objektif' ? 1 : q.markah > 0 ? q.markah : 4
+}
+
 function pickUpToTargetMarks(
   candidates: QuestionCandidate[],
   targetMarks: number,
@@ -108,7 +112,7 @@ function pickUpToTargetMarks(
 
   for (const q of ordered) {
     if (totalMarks >= targetMarks) break
-    const effMark = q.jenis === 'objektif' ? 1 : q.markah > 0 ? q.markah : 4
+    const effMark = effectiveMarks(q)
     picked.push(q)
     totalMarks += effMark
     if (totalMarks > targetMarks) {
@@ -179,7 +183,7 @@ export function selectQuestionsForSet(
 
     const picked = [...subjDipilih, ...objDipilih]
     const jangkaan = sasaranObj + sasaranSubj
-    const total = picked.reduce((acc, q) => acc + (q.jenis === 'objektif' ? 1 : q.markah), 0)
+    const total = picked.reduce((acc, q) => acc + effectiveMarks(q), 0)
     const nota =
       picked.length > 0 && picked.length < jangkaan
         ? `Stok bab terpilih hanya ${picked.length} daripada ${jangkaan} soalan yang diminta.`
@@ -254,7 +258,8 @@ export function selectQuestionsForSet(
     rng,
   )
   const subjRes = pickUpToTargetMarks(subjPool, 70)
-  const totalMarks = pickedObj.length + subjRes.totalMarks
+  const totalMarks =
+    pickedObj.reduce((acc, q) => acc + effectiveMarks(q), 0) + subjRes.totalMarks
   const combined = [...pickedObj, ...subjRes.picked]
 
   let nota: string | null = null

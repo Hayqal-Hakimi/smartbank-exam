@@ -11,7 +11,7 @@ export async function GET() {
     }
 
     const devices = await prisma.userDevice.findMany({
-      where: { userId: session.user.id },
+      where: { userId: session.user.id, revokedAt: null },
       orderBy: { lastSeenAt: 'desc' },
     })
 
@@ -40,8 +40,9 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'ID peranti diperlukan.' }, { status: 400 })
     }
 
-    const result = await prisma.userDevice.deleteMany({
-      where: { id, userId: session.user.id },
+    const result = await prisma.userDevice.updateMany({
+      where: { id, userId: session.user.id, revokedAt: null },
+      data: { revokedAt: new Date() },
     })
 
     if (result.count === 0) {

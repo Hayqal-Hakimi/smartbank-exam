@@ -10,6 +10,8 @@ const decisionSchema = z.object({
   reason: z.string().trim().max(200).optional(),
 })
 
+const PLAN_RANK: Record<string, number> = { PERCUMA: 0, PRO: 1, MAX: 2 }
+
 type RouteContext = { params: Promise<{ id: string }> }
 
 export async function POST(request: NextRequest, ctx: RouteContext) {
@@ -43,12 +45,24 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
       }
 
       if (parsed.decision === 'APPROVE') {
+        await tx.$queryRawUnsafe(`SELECT id FROM app.users WHERE id = $1 FOR UPDATE`, payment.userId)
         const user = await tx.user.findUnique({
           where: { id: payment.userId },
           select: { plan: true, planStartedAt: true, planExpiresAt: true },
         })
         if (!user) {
           return { status: 404 as const, body: { error: 'Pengguna tidak ditemui.' } }
+        }
+
+        if (
+          user.planExpiresAt !== null &&
+          user.planExpiresAt.getTime() > now.getTime() &&
+          PLAN_RANK[user.plan] > PLAN_RANK[payment.plan]
+        ) {
+          return {
+            status: 409 as const,
+            body: { error: 'Pengguna masih mempunyai pelan lebih tinggi yang aktif.' },
+          }
         }
 
         const samePlanActive =
@@ -64,8 +78,8 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
             new Date(user.planExpiresAt!.getTime() - APP_CONFIG.paidPlanDurationDays * 86400 * 1000))
           : now
 
-        const updated = await tx.paymentSubmission.update({
-          where: { id },
+        const updatedResult = await tx.paymentSubmission.updateMany({
+          where: { id, status: 'PENDING' },
           data: {
             status: 'APPROVED',
             reviewedBy: reviewer,
@@ -73,16 +87,23 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
             reviewNote: null,
           },
         })
+        if (updatedResult.count === 0) {
+          return {
+            status: 409 as const,
+            body: { error: 'Permohonan telah diproses sebelum ini.' },
+          }
+        }
         await tx.user.update({
           where: { id: payment.userId },
           data: { plan: payment.plan, planStartedAt, planExpiresAt },
         })
+        const updated = await tx.paymentSubmission.findUniqueOrThrow({ where: { id } })
 
         return { status: 200 as const, body: { ok: true, payment: updated } }
       }
 
-      const updated = await tx.paymentSubmission.update({
-        where: { id },
+      const updatedResult = await tx.paymentSubmission.updateMany({
+        where: { id, status: 'PENDING' },
         data: {
           status: 'REJECTED',
           reviewedBy: reviewer,
@@ -90,6 +111,13 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
           reviewNote: parsed.reason || null,
         },
       })
+      if (updatedResult.count === 0) {
+        return {
+          status: 409 as const,
+          body: { error: 'Permohonan telah diproses sebelum ini.' },
+        }
+      }
+      const updated = await tx.paymentSubmission.findUniqueOrThrow({ where: { id } })
 
       return { status: 200 as const, body: { ok: true, payment: updated } }
     })

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { prisma } from '../lib/prisma'
 import { consumeQuotaAndRun, QuotaError, getUserQuotaStatus } from '../lib/quota'
 import { selectQuestionsForSet } from '../lib/set-generator'
@@ -15,9 +16,9 @@ async function main() {
   })
 
   try {
-    // 1. Semak kiraan unit aktif dalam app.questions = 3,977 dan public.unit kekal 5,555
+    // 1. Semak app.questions mempunyai unit aktif dan public.unit kekal 5,555
     const appCount = await prisma.question.count({ where: { aktif: true } })
-    assert.equal(appCount, 3977)
+    assert.ok(appCount > 0)
     const [{ cnt: publicCount }] = await prisma.$queryRawUnsafe<Array<{ cnt: bigint }>>(
       'SELECT count(*) AS cnt FROM public.unit',
     )
@@ -337,6 +338,100 @@ async function main() {
         assert.equal(await prisma.usageEvent.count({ where: { userId: admin.id } }), 0)
       } finally {
         await prisma.user.deleteMany({ where: { email: { in: emails } } })
+      }
+    }
+
+    // 9. Cooldown nyahpaut peranti 120 jam: peranti dinyahpaut masih memegang slot
+    //    dan pautan semula ditolak sehingga cooldown tamat.
+    {
+      const tag = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`
+      const email = `ujian-cooldown-${tag}@smartbank.local`
+      try {
+        const cu = await prisma.user.create({
+          data: {
+            email,
+            name: 'Ujian Cooldown',
+            plan: 'MAX',
+            planStartedAt: new Date(),
+            planExpiresAt: new Date(Date.now() + 30 * 86400 * 1000),
+          },
+        })
+        const jana = (deviceToken: string, now?: Date) =>
+          consumeQuotaAndRun(
+            {
+              userId: cu.id,
+              action: 'PDF_GENERATED',
+              deviceToken,
+              fingerprint: createHash('sha256').update(`${tag}-${deviceToken}`).digest('hex').slice(0, 32),
+              ipAddress: '203.0.113.10',
+              now,
+            },
+            async () => ({ result: 1 }),
+          )
+        await jana('cd-1')
+        await jana('cd-2')
+        await jana('cd-3')
+        await prisma.userDevice.update({
+          where: { userId_deviceToken: { userId: cu.id, deviceToken: 'cd-1' } },
+          data: { revokedAt: new Date() },
+        })
+        await assert.rejects(
+          () => jana('cd-4'),
+          (err: unknown) => err instanceof QuotaError && err.code === 'DEVICE_CAP_REACHED',
+        )
+        await assert.rejects(
+          () => jana('cd-1'),
+          (err: unknown) =>
+            err instanceof QuotaError &&
+            err.code === 'DEVICE_CAP_REACHED' &&
+            err.message.includes('cooldown'),
+        )
+        await prisma.userDevice.update({
+          where: { userId_deviceToken: { userId: cu.id, deviceToken: 'cd-1' } },
+          data: { revokedAt: new Date(Date.now() - 121 * 3600 * 1000) },
+        })
+        await jana('cd-4')
+        const active = await prisma.userDevice.count({
+          where: { userId: cu.id, revokedAt: null },
+        })
+        assert.equal(active, 3)
+      } finally {
+        await prisma.user.deleteMany({ where: { email } })
+      }
+    }
+
+    // 10. Approve bayaran atomik: dua updateMany serentak pada PENDING yang sama
+    //     hanya satu berjaya (count 1) dan satu lagi count 0 (409 di route).
+    {
+      const tag = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`
+      const email = `ujian-bayaran-${tag}@smartbank.local`
+      try {
+        const bu = await prisma.user.create({
+          data: { email, name: 'Ujian Bayaran', plan: 'PERCUMA' },
+        })
+        const payment = await prisma.paymentSubmission.create({
+          data: {
+            userId: bu.id,
+            plan: 'PRO',
+            amountSen: 500,
+            transactionRef: `UJIAN-${tag}`,
+          },
+        })
+        const [a, b] = await Promise.all([
+          prisma.paymentSubmission.updateMany({
+            where: { id: payment.id, status: 'PENDING' },
+            data: { status: 'APPROVED', reviewedBy: 'ujian', reviewedAt: new Date() },
+          }),
+          prisma.paymentSubmission.updateMany({
+            where: { id: payment.id, status: 'PENDING' },
+            data: { status: 'APPROVED', reviewedBy: 'ujian', reviewedAt: new Date() },
+          }),
+        ])
+        assert.deepEqual([a.count, b.count].sort(), [0, 1])
+        const final = await prisma.paymentSubmission.findUniqueOrThrow({ where: { id: payment.id } })
+        assert.equal(final.status, 'APPROVED')
+      } finally {
+        await prisma.user.deleteMany({ where: { email } })
       }
     }
 

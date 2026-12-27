@@ -9,6 +9,12 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
+  "r2_buckets": [
+    {
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "smartbank-study"
+    }
+  ],
   "vars": {
     "AUTH_TRUST_HOST": "true",
     "R2_BUCKET": "smartbank-study"

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/auth'
-import { PLAN_POLICIES, TRANSACTION_PLACES } from '@/lib/config'
+import { APP_CONFIG, PLAN_POLICIES, TRANSACTION_PLACES } from '@/lib/config'
 import { notifyAdminNewPayment } from '@/lib/telegram'
 import { prisma } from '@/lib/prisma'
 import { handleApiError } from '@/lib/api-helpers'
@@ -48,6 +48,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: 'ID transaksi ini sudah dihantar sebelum ini.' },
         { status: 409 },
+      )
+    }
+
+    const pendingCount = await prisma.paymentSubmission.count({
+      where: { userId: session.user.id, status: 'PENDING' },
+    })
+    if (pendingCount >= APP_CONFIG.maxPendingPaymentsPerUser) {
+      return NextResponse.json(
+        {
+          error: `Had ${APP_CONFIG.maxPendingPaymentsPerUser} permohonan bayaran menunggu semakan telah dicapai. Tunggu pentadbir menyemak permohonan sedia ada sebelum menghantar yang baharu.`,
+        },
+        { status: 429 },
       )
     }
 

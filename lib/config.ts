@@ -5,6 +5,9 @@ export const APP_CONFIG = {
   maxAccountsPerDevice: Number(process.env.MAX_ACCOUNTS_PER_DEVICE || 2),
   paidPlanDurationDays: Number(process.env.PAID_PLAN_DURATION_DAYS || 28),
   adminStatsWindowDays: Number(process.env.ADMIN_STATS_WINDOW_DAYS || 30),
+  maxPendingPaymentsPerUser: Number(process.env.MAX_PENDING_PAYMENTS_PER_USER || 2),
+  deviceUnlinkCooldownHours: Number(process.env.DEVICE_UNLINK_COOLDOWN_HOURS || 120),
+  pdfDownloadConcurrency: Number(process.env.PDF_DOWNLOAD_CONCURRENCY || 4),
   deviceCookieName: 'sb_device_id',
   adminEmails: (process.env.ADMIN_EMAILS || '')
     .split(',')
