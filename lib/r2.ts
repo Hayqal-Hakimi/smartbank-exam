@@ -3,8 +3,13 @@ import { createHash, createHmac } from 'node:crypto'
 const R2_REGION = 'auto'
 const R2_SERVICE = 's3'
 const R2_SIGNED_EXPIRY_SECONDS = 120
+// TTL URL R2 dalam manifest PDF — cukup untuk jana 2 PDF dalam pelayar.
+export const R2_PDF_MANIFEST_EXPIRY_SECONDS = 300
 // R2 private: route /api/imej menyuntik setId untuk semakan pemilikan set.
 const IMEJ_QUERY_SKEMA = 'skema'
+
+export type PdfManifestEntry = { soalan?: string; skema?: string }
+export type PdfManifest = Record<string, PdfManifestEntry>
 
 /** URL proxy aplikasi (bukan URL R2 awam) untuk imej soalan/skema. */
 export function buildImejUrl(
@@ -101,4 +106,21 @@ export function signedR2GetUrl(
   const signature = hmac(kSigning, stringToSign).toString('hex')
 
   return `https://${cfg.host}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`
+}
+
+/** Manifest URL R2 presigned untuk imej soalan/skema satu set (jana PDF terus dari R2). */
+export function buildPdfManifest(
+  items: Array<{ questionId: string; imejKey: string | null; skemaKey: string | null }>,
+  now: Date = new Date(),
+): PdfManifest {
+  const manifest: PdfManifest = {}
+  for (const item of items) {
+    const entry: PdfManifestEntry = {}
+    const soalan = signedR2GetUrl(item.imejKey, now, R2_PDF_MANIFEST_EXPIRY_SECONDS)
+    if (soalan) entry.soalan = soalan
+    const skema = signedR2GetUrl(item.skemaKey, now, R2_PDF_MANIFEST_EXPIRY_SECONDS)
+    if (skema) entry.skema = skema
+    if (entry.soalan || entry.skema) manifest[item.questionId] = entry
+  }
+  return manifest
 }

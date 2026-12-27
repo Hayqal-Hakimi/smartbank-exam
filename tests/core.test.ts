@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { computeQuotaSummary, getEffectivePlan, isAdminEmail, isAdminUser } from '../lib/quota'
-import { buildImejUrl, signedR2GetUrl } from '../lib/r2'
+import { buildImejUrl, buildPdfManifest, R2_PDF_MANIFEST_EXPIRY_SECONDS, signedR2GetUrl } from '../lib/r2'
 import { searchChapterKeywords } from '../lib/kamus'
 import { isQuestionEligible, selectQuestionsForSet, type QuestionCandidate } from '../lib/set-generator'
 import { zumAwalLebarPenuh } from '../lib/imej-zum'
@@ -203,6 +203,20 @@ const hoursAhead = (h: number) => new Date(NOW.getTime() + h * 3600 * 1000)
   assert.ok(signedParen?.includes('/bank/imej-potong/spmtrial/MATEMATIK%20K2%20KELANTAN%20%28YIK%29-2026/a%238.jpg?'))
   assert.equal(signedR2GetUrl('', new Date()), null)
   assert.equal(signedR2GetUrl(null), null)
+  const manifest = buildPdfManifest(
+    [
+      { questionId: 'q1', imejKey: 'bank/a#1.jpg', skemaKey: 'bank/a-skema.jpg' },
+      { questionId: 'q2', imejKey: 'bank/b.jpg', skemaKey: null },
+      { questionId: 'q3', imejKey: null, skemaKey: null },
+    ],
+    new Date('2026-01-01T00:00:00Z'),
+  )
+  assert.ok(manifest.q1?.soalan?.includes('X-Amz-Expires=300'))
+  assert.ok(manifest.q1?.skema?.includes('X-Amz-Expires=300'))
+  assert.ok(manifest.q2?.soalan?.includes('X-Amz-Expires=300'))
+  assert.equal(manifest.q2?.skema, undefined)
+  assert.equal(manifest.q3, undefined)
+  assert.equal(R2_PDF_MANIFEST_EXPIRY_SECONDS, 300)
   delete process.env.R2_ACCESS_KEY_ID
   assert.equal(signedR2GetUrl('x'), null)
   if (prev.id === undefined) delete process.env.R2_ACCESS_KEY_ID; else process.env.R2_ACCESS_KEY_ID = prev.id

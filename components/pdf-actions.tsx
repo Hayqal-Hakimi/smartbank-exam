@@ -158,7 +158,11 @@ export function PdfActions({
         setErrorMsg(data.error || 'Gagal mengesahkan kuota PDF.')
         return
       }
-      await generateBrowserPdfs(payload, { onProgress: setProgress })
+      if (typeof data.manifest !== 'object' || data.manifest === null) {
+        setErrorMsg('Manifest imej tidak lengkap. Sila cuba lagi.')
+        return
+      }
+      await generateBrowserPdfs(payload, { manifest: data.manifest, onProgress: setProgress })
       setStatusMsg(
         data.quota.pdfLimit === null
           ? '2 fail PDF (Soalan & Skema) dimuat turun. PDF tanpa had.'

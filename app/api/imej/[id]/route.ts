@@ -8,8 +8,8 @@ export const runtime = 'nodejs'
 
 /**
  * Imej soalan/skema tidak lagi dihidang dari URL R2 awam.
- * Log masuk wajib; bila setId diberi, soalan mesti milik set pengguna itu.
- * Laluan biasa: 302 ke signed URL pendek. `stream=1`: proksi bait untuk PDF.
+ * Log masuk wajib; setId wajib dan soalan mesti milik set pengguna itu.
+ * Laluan: 302 ke signed URL pendek R2.
  */
 export async function GET(
   request: NextRequest,
@@ -29,7 +29,9 @@ export async function GET(
     const sp = request.nextUrl.searchParams
     const jenis = sp.get('jenis') === 'skema' ? 'skema' : 'soalan'
     const setId = sp.get('setId')
-    const stream = sp.get('stream') === '1'
+    if (!setId) {
+      return NextResponse.json({ error: 'Imej tidak ditemui.' }, { status: 404 })
+    }
 
     const question = await prisma.question.findUnique({
       where: { id: questionId },
@@ -39,37 +41,21 @@ export async function GET(
       return NextResponse.json({ error: 'Imej tidak ditemui.' }, { status: 404 })
     }
 
-    if (setId) {
-      const item = await prisma.generatedSetItem.findFirst({
-        where: {
-          questionId,
-          generatedSet: { id: setId, userId: session.user.id },
-        },
-        select: { id: true },
-      })
-      if (!item) {
-        return NextResponse.json({ error: 'Imej tidak ditemui.' }, { status: 404 })
-      }
+    const item = await prisma.generatedSetItem.findFirst({
+      where: {
+        questionId,
+        generatedSet: { id: setId, userId: session.user.id },
+      },
+      select: { id: true },
+    })
+    if (!item) {
+      return NextResponse.json({ error: 'Imej tidak ditemui.' }, { status: 404 })
     }
 
     const key = jenis === 'skema' ? question.skemaKey : question.imejKey
     const signedUrl = signedR2GetUrl(key)
     if (!signedUrl) {
       return NextResponse.json({ error: 'R2 belum dikonfigurasi.' }, { status: 503 })
-    }
-
-    if (stream) {
-      const upstream = await fetch(signedUrl)
-      if (!upstream.ok || !upstream.body) {
-        return NextResponse.json({ error: 'Imej tidak dapat dimuatkan.' }, { status: 502 })
-      }
-      return new NextResponse(upstream.body, {
-        status: 200,
-        headers: {
-          'Content-Type': upstream.headers.get('content-type') ?? 'image/jpeg',
-          'Cache-Control': 'private, no-store',
-        },
-      })
     }
 
     const res = NextResponse.redirect(signedUrl, 302)

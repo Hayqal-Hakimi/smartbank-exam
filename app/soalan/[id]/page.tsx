@@ -52,32 +52,28 @@ export default async function QuestionPage({ params, searchParams }: Props) {
   })
   if (!q) notFound()
 
-  let navIds: string[] = []
-  let backHref = '/matematik'
-  let backLabel = 'Soalan Pantas'
-
   const session = await auth()
   if (!session?.user?.id) redirect('/akaun')
+  if (!setId) redirect('/')
   const watermark = session.user.email ?? session.user.name ?? 'SmartBank Study'
 
-  if (setId) {
-    const generatedSet = await prisma.generatedSet.findFirst({
-      where: { id: setId, userId: session.user.id },
-      include: {
-        items: { orderBy: { turutan: 'asc' }, select: { questionId: true } },
-      },
-    })
-    if (generatedSet) {
-      navIds = generatedSet.items.map((i) => i.questionId)
-      backHref = generatedSet.mode === 'SET' ? `/matematik/set/hasil?id=${encodeURIComponent(setId)}` : `/pantas?id=${encodeURIComponent(setId)}`
-      backLabel = generatedSet.mode === 'SET' ? 'Set Soalan' : 'Soalan Pantas'
-    }
-  }
+  const generatedSet = await prisma.generatedSet.findFirst({
+    where: { id: setId, userId: session.user.id },
+    include: {
+      items: { orderBy: { turutan: 'asc' }, select: { questionId: true } },
+    },
+  })
+  if (!generatedSet) redirect('/')
+
+  const navIds = generatedSet.items.map((i) => i.questionId)
+  if (!navIds.includes(q.id)) redirect('/')
+  const backHref = generatedSet.mode === 'SET' ? `/matematik/set/hasil?id=${encodeURIComponent(setId)}` : `/pantas?id=${encodeURIComponent(setId)}`
+  const backLabel = generatedSet.mode === 'SET' ? 'Set Soalan' : 'Soalan Pantas'
 
   const index = navIds.indexOf(q.id)
   const prevId = index > 0 ? navIds[index - 1] : null
   const nextId = index >= 0 && index < navIds.length - 1 ? navIds[index + 1] : null
-  const navQuery = setId ? `?setId=${encodeURIComponent(setId)}` : ''
+  const navQuery = `?setId=${encodeURIComponent(setId)}`
 
   const utama = getChapter(q.babUtama)
   const babSampingan = q.babSampingan.filter((kod) => kod !== q.babUtama)

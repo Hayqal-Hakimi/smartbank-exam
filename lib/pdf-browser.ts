@@ -1,6 +1,7 @@
 'use client'
 
 import { PDFDocument, PageSizes, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
+import type { PdfManifest } from '@/lib/r2'
 
 export type PdfQuestionItem = {
   id: string
@@ -76,14 +77,11 @@ function triggerDownload(bytes: Uint8Array, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-async function fetchJpgBytes(
-  questionId: string,
-  jenis: 'soalan' | 'skema',
-  setId: string,
-): Promise<ArrayBuffer> {
-  const res = await fetch(
-    `/api/imej/${encodeURIComponent(questionId)}?jenis=${jenis}&setId=${encodeURIComponent(setId)}&stream=1`,
-  )
+async function fetchJpgBytes(url: string | undefined): Promise<ArrayBuffer> {
+  if (!url) {
+    throw new Error('URL imej tiada dalam manifest')
+  }
+  const res = await fetch(url)
   if (!res.ok) {
     throw new Error(`Gagal muat imej (${res.status})`)
   }
@@ -301,7 +299,7 @@ async function drawJpgFlow(flow: FlowState, jpgBytes: ArrayBuffer, label: string
 
 export async function generateBrowserPdfs(
   payload: PdfSetPayload,
-  options: { onProgress?: (progress: PdfProgress) => void } = {},
+  options: { manifest: PdfManifest; onProgress?: (progress: PdfProgress) => void },
 ): Promise<void> {
   const shortId = payload.id.slice(-6)
   const tiadaSkemaItems = payload.items.filter((q) => q.jawapanStatus === 'tiada')
@@ -383,7 +381,7 @@ export async function generateBrowserPdfs(
       `Soalan ${item.turutan} | ${item.babUtama} | ${item.jenis === 'objektif' ? 'Objektif (1 markah)' : `${item.markah} markah`} | ${item.paparanKertas}${item.nomborSoalan ? ` #${item.nomborSoalan}` : ''}`,
     )
     try {
-      const jpgBytes = await fetchJpgBytes(item.id, 'soalan', payload.id)
+      const jpgBytes = await fetchJpgBytes(options.manifest[item.id]?.soalan)
       await drawJpgFlow(soalanFlow, jpgBytes, header)
     } catch {
       drawFlowHeader(soalanFlow, header)
@@ -446,7 +444,7 @@ export async function generateBrowserPdfs(
       `Skema Soalan ${item.turutan} | ${item.babUtama} | ${item.paparanKertas}${item.nomborSoalan ? ` #${item.nomborSoalan}` : ''}`,
     )
     try {
-      const jpgBytes = await fetchJpgBytes(item.id, 'skema', payload.id)
+      const jpgBytes = await fetchJpgBytes(options.manifest[item.id]?.skema)
       await drawJpgFlow(skemaFlow, jpgBytes, header)
     } catch {
       drawFlowHeader(skemaFlow, header)

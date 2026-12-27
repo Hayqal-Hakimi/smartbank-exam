@@ -3,6 +3,7 @@ import { auth } from '@/auth'
 import { attachDeviceCookie, getRequestMeta, handleApiError } from '@/lib/api-helpers'
 import { prisma } from '@/lib/prisma'
 import { consumeQuotaAndRun } from '@/lib/quota'
+import { buildPdfManifest } from '@/lib/r2'
 
 export async function POST(
   _request: NextRequest,
@@ -21,7 +22,12 @@ export async function POST(
     const { id } = await ctx.params
     const generatedSet = await prisma.generatedSet.findFirst({
       where: { id, userId },
-      select: { id: true },
+      select: {
+        id: true,
+        items: {
+          select: { question: { select: { id: true, imejKey: true, skemaKey: true } } },
+        },
+      },
     })
     if (!generatedSet) {
       return NextResponse.json(
@@ -43,7 +49,15 @@ export async function POST(
       async () => ({ result: true, refId: generatedSet.id }),
     )
 
-    const res = NextResponse.json({ ok: true, quota })
+    const manifest = buildPdfManifest(
+      generatedSet.items.map((item) => ({
+        questionId: item.question.id,
+        imejKey: item.question.imejKey,
+        skemaKey: item.question.skemaKey,
+      })),
+    )
+
+    const res = NextResponse.json({ ok: true, quota, manifest })
     return attachDeviceCookie(res, meta.deviceToken, meta.isNewDeviceCookie)
   } catch (err) {
     return handleApiError(err)
