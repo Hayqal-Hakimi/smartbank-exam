@@ -6,6 +6,7 @@ import { MorphLink } from '@/components/morph-link'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
   KUKI_PENGENALAN,
+  NILAI_KUKI_PENGENALAN,
   SUBJEK,
   normalisasiSubjek,
   subjekById,
@@ -187,7 +188,7 @@ export function PilihSubjek({ subjekAwal, introAwal, jumlahSoalan, bilanganBab }
 
   function tandakanPengenalanSelesai() {
     const selamat = window.location.protocol === 'https:' ? '; Secure' : ''
-    document.cookie = `${KUKI_PENGENALAN}=1; Path=/; SameSite=Lax${selamat}`
+    document.cookie = `${KUKI_PENGENALAN}=${NILAI_KUKI_PENGENALAN}; Path=/; SameSite=Lax${selamat}`
   }
 
   function pilih(baru: SubjekId, pindahFokus: boolean) {

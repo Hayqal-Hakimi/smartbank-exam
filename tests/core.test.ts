@@ -7,7 +7,7 @@ import { zumAwalLebarPenuh } from '../lib/imej-zum'
 import { formatWaktuMY } from '../lib/format'
 import { pdfProgressTotals, pdfRowState, pickCutRow, type PdfProgress } from '../lib/pdf-browser'
 import { formatAdminPaymentDm, signQrToken, verifyQrToken } from '../lib/telegram'
-import { normalisasiSubjek, susunanSenarai } from '../lib/subjek'
+import { normalisasiSubjek, sudahLihatPengenalan, susunanSenarai } from '../lib/subjek'
 
 const NOW = new Date('2026-12-23T12:00:00.000Z')
 const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3600 * 1000)
@@ -474,6 +474,10 @@ const hoursAhead = (h: number) => new Date(NOW.getTime() + h * 3600 * 1000)
   assert.equal(normalisasiSubjek(undefined), 'matematik')
   assert.equal(normalisasiSubjek('bm'), 'matematik')
   assert.equal(normalisasiSubjek('bahasa-melayu'), 'bahasa-melayu')
+  // Kuki pengenalan versi lama (=1, 365 hari) tidak lagi dianggap sudah lihat.
+  assert.equal(sudahLihatPengenalan(undefined), false)
+  assert.equal(sudahLihatPengenalan('1'), false)
+  assert.equal(sudahLihatPengenalan('2'), true)
   assert.deepEqual(
     susunanSenarai('bahasa-melayu').map((s) => s.kod),
     ['BI', 'SEJ', 'PI', 'SAINS', 'MAT'],

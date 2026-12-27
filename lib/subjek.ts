@@ -27,6 +27,11 @@ export const SUBJEK: Subjek[] = [
 const SUBJEK_BY_ID = Object.fromEntries(SUBJEK.map((s) => [s.id, s])) as Record<SubjekId, Subjek>
 
 export const KUKI_PENGENALAN = 'smartbank_pengenalan'
+export const NILAI_KUKI_PENGENALAN = '2'
+
+export function sudahLihatPengenalan(nilai: string | undefined): boolean {
+  return nilai === NILAI_KUKI_PENGENALAN
+}
 
 // Susunan bila subjek lain aktif: Matematik di hujung supaya ia jatuh di bawah Sains.
 const SUSUNAN_SENARAI: SubjekId[] = [

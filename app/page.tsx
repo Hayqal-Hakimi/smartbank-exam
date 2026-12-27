@@ -3,7 +3,7 @@ import { cookies } from 'next/headers'
 import { PilihSubjek } from '@/components/pilih-subjek'
 import { CHAPTERS } from '@/lib/chapters'
 import { getChapterCounts } from '@/lib/initial-data'
-import { KUKI_PENGENALAN } from '@/lib/subjek'
+import { KUKI_PENGENALAN, sudahLihatPengenalan } from '@/lib/subjek'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,14 +19,14 @@ type Props = {
 export default async function Page({ searchParams }: Props) {
   const { subjek } = await searchParams
   const subjekAwal = Array.isArray(subjek) ? subjek[0] : subjek
-  const sudahLihatPengenalan = Boolean((await cookies()).get(KUKI_PENGENALAN))
+  const sudahLihat = sudahLihatPengenalan((await cookies()).get(KUKI_PENGENALAN)?.value)
   const { counts } = await getChapterCounts(null)
   const jumlahSoalan = Object.values(counts).reduce((jumlah, n) => jumlah + n, 0)
 
   return (
     <PilihSubjek
       subjekAwal={subjekAwal}
-      introAwal={!subjekAwal && !sudahLihatPengenalan}
+      introAwal={!subjekAwal && !sudahLihat}
       jumlahSoalan={jumlahSoalan}
       bilanganBab={CHAPTERS.length}
     />
