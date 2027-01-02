@@ -66,7 +66,19 @@ export function pdfProgressTotals(
   }
 }
 
-function triggerDownload(bytes: Uint8Array, filename: string) {
+export type PdfDownloadFile = {
+  label: string
+  filename: string
+  bytes: Uint8Array
+}
+
+export type PdfGenerateResult = {
+  failedImages: number
+  files: PdfDownloadFile[]
+}
+
+export function triggerDownload(bytes: Uint8Array, filename: string) {
+  if (typeof document === 'undefined') return
   const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
@@ -285,9 +297,68 @@ function detectBlankBands(bitmap: ImageBitmap): BlankBand[] {
   return bands
 }
 
+export function getImageDimensions(
+  bytes: ArrayBuffer,
+  kind: 'jpeg' | 'png' | 'webp' | 'unknown',
+): { width: number; height: number } | null {
+  const b = new Uint8Array(bytes)
+  const v = new DataView(bytes)
+  if (kind === 'png') {
+    if (b.length < 24 || b[12] !== 0x49 || b[13] !== 0x48 || b[14] !== 0x44 || b[15] !== 0x52) {
+      return null
+    }
+    const width = v.getUint32(16, false)
+    const height = v.getUint32(20, false)
+    return width > 0 && height > 0 ? { width, height } : null
+  }
+  if (kind !== 'jpeg' || b.length < 4) return null
+  let i = 2
+  while (i + 1 < b.length) {
+    if (b[i] !== 0xff) return null
+    while (i < b.length && b[i] === 0xff) i++
+    if (i >= b.length) return null
+    const marker = b[i++]
+    if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) continue
+    if (marker === 0xd9 || marker === 0xda) break
+    if (i + 2 > b.length) break
+    const segLen = v.getUint16(i, false)
+    if (segLen < 2 || i + segLen > b.length) break
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      if (segLen < 7) return null
+      const height = v.getUint16(i + 3, false)
+      const width = v.getUint16(i + 5, false)
+      return width > 0 && height > 0 ? { width, height } : null
+    }
+    i += segLen
+  }
+  return null
+}
+
 /** Lukis imej JPG penuh lebar halaman; potong sambung ke halaman seterusnya pada jalur putih. */
 async function drawJpgFlow(flow: FlowState, jpgBytes: ArrayBuffer, label: string) {
   const kind = detectImageKind(jpgBytes)
+  const dims = getImageDimensions(jpgBytes, kind)
+  if (dims && (kind === 'jpeg' || kind === 'png')) {
+    if (!flow.page) startFlowPage(flow)
+    const scale = flow.contentWidth / dims.width
+    const drawnHeight = dims.height * scale
+    const fullHeight = flow.pageHeight - MARGIN_TOP - MARGIN_BOTTOM
+    if (HEADER_LINE + drawnHeight <= fullHeight) {
+      if (flow.y - MARGIN_BOTTOM - HEADER_LINE < drawnHeight) startFlowPage(flow)
+      drawFlowHeader(flow, label)
+      const embedded =
+        kind === 'jpeg' ? await flow.doc.embedJpg(jpgBytes) : await flow.doc.embedPng(jpgBytes)
+      flow.page!.drawImage(embedded, {
+        x: MARGIN_X,
+        y: flow.y - drawnHeight,
+        width: flow.contentWidth,
+        height: drawnHeight,
+      })
+      flow.y -= drawnHeight + QUESTION_GAP
+      return
+    }
+  }
+
   const mime = kind === 'png' ? 'image/png' : kind === 'webp' ? 'image/webp' : 'image/jpeg'
   const bitmap = await createImageBitmap(new Blob([jpgBytes], { type: mime }))
   try {
@@ -379,12 +450,13 @@ async function drawJpgFlow(flow: FlowState, jpgBytes: ArrayBuffer, label: string
 export async function generateBrowserPdfs(
   payload: PdfSetPayload,
   options: { manifest: PdfManifest; onProgress?: (progress: PdfProgress) => void },
-): Promise<void> {
+): Promise<PdfGenerateResult> {
   const shortId = payload.id.slice(-6)
   const tiadaSkemaItems = payload.items.filter((q) => q.jawapanStatus === 'tiada')
   const { soalan: soalanTotal, skema: skemaTotal } = pdfProgressTotals(payload.items)
   let soalanDone = 0
   let skemaDone = 0
+  let failedImages = 0
   const report = (phase: PdfProgressPhase) => {
     options.onProgress?.({ phase, soalanDone, soalanTotal, skemaDone, skemaTotal })
   }
@@ -445,13 +517,24 @@ export async function generateBrowserPdfs(
       { x: 42, y, size: 10, font: fontBold, color: rgb(0.57, 0.25, 0.05) },
     )
     y -= 16
+    let shown = 0
     for (const item of tiadaSkemaItems.slice(0, 20)) {
       cover.drawText(
         safeAscii(`- Soalan ${item.turutan} (${item.babUtama} - ${item.paparanKertas})`),
         { x: 50, y, size: 9, font },
       )
+      shown += 1
       y -= 13
       if (y < 70) break
+    }
+    const extraMissing = tiadaSkemaItems.length - shown
+    if (extraMissing > 0) {
+      cover.drawText(safeAscii(`... dan ${extraMissing} soalan lagi tiada skema.`), {
+        x: 50,
+        y: Math.max(y, 52),
+        size: 9,
+        font: fontBold,
+      })
     }
   } else {
     y -= 8
@@ -473,6 +556,7 @@ export async function generateBrowserPdfs(
       const jpgBytes = await loadImage(options.manifest[item.id]?.soalan)
       await drawJpgFlow(soalanFlow, jpgBytes, header)
     } catch {
+      failedImages += 1
       drawFlowHeader(soalanFlow, header)
       soalanFlow.page!.drawText('Imej soalan gagal dimuat dari pelayan storan.', {
         x: MARGIN_X,
@@ -536,6 +620,7 @@ export async function generateBrowserPdfs(
       const jpgBytes = await loadImage(options.manifest[item.id]?.skema)
       await drawJpgFlow(skemaFlow, jpgBytes, header)
     } catch {
+      failedImages += 1
       drawFlowHeader(skemaFlow, header)
       skemaFlow.page!.drawText('Imej skema gagal dimuat.', {
         x: MARGIN_X,
@@ -554,9 +639,15 @@ export async function generateBrowserPdfs(
   report('muat-turun')
   const soalanBytes = await soalanDoc.save()
   const skemaBytes = await skemaDoc.save()
+  const files: PdfDownloadFile[] = [
+    { label: 'PDF Soalan', filename: `SmartBank-Soalan-${shortId}.pdf`, bytes: soalanBytes },
+    { label: 'PDF Skema', filename: `SmartBank-Skema-${shortId}.pdf`, bytes: skemaBytes },
+  ]
 
-  triggerDownload(soalanBytes, `SmartBank-Soalan-${shortId}.pdf`)
+  triggerDownload(files[0].bytes, files[0].filename)
   setTimeout(() => {
-    triggerDownload(skemaBytes, `SmartBank-Skema-${shortId}.pdf`)
+    triggerDownload(files[1].bytes, files[1].filename)
   }, 300)
+
+  return { failedImages, files }
 }

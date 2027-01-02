@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
@@ -18,17 +19,41 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+const DEFAULT_TITLE = 'Soalan — SmartBank Study'
+const getSession = cache(auth)
+
+function safeDecode(value: string): string | null {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return null
+  }
+}
+
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const session = await getSession()
+  const sp = await searchParams
+  const setId = typeof sp.setId === 'string' ? sp.setId : null
   const { id } = await params
-  const decodedId = decodeURIComponent(id)
-  const q = await prisma.question.findUnique({
-    where: { id: decodedId },
-    select: { paparanKertas: true, nomborSoalan: true },
+  const decodedId = safeDecode(id)
+  if (!session?.user?.id || !setId || !decodedId) {
+    return { title: DEFAULT_TITLE }
+  }
+
+  const item = await prisma.generatedSetItem.findFirst({
+    where: {
+      questionId: decodedId,
+      generatedSet: { id: setId, userId: session.user.id },
+      question: { aktif: true },
+    },
+    select: {
+      question: { select: { paparanKertas: true, nomborSoalan: true } },
+    },
   })
   return {
-    title: q
-      ? `${q.paparanKertas}${q.nomborSoalan ? ` #${q.nomborSoalan}` : ''} — SmartBank Study`
-      : 'Soalan — SmartBank Study',
+    title: item
+      ? `${item.question.paparanKertas}${item.question.nomborSoalan ? ` #${item.question.nomborSoalan}` : ''} — SmartBank Study`
+      : DEFAULT_TITLE,
   }
 }
 
@@ -42,19 +67,17 @@ function explanation(jawapanStatus: 'ada_skema' | 'cadangan_sahaja' | 'tiada', p
 }
 
 export default async function QuestionPage({ params, searchParams }: Props) {
-  const { id } = await params
-  const sp = await searchParams
-  const decodedId = decodeURIComponent(id)
-  const setId = typeof sp.setId === 'string' ? sp.setId : null
-
-  const q = await prisma.question.findFirst({
-    where: { id: decodedId, aktif: true },
-  })
-  if (!q) notFound()
-
-  const session = await auth()
+  const session = await getSession()
   if (!session?.user?.id) redirect('/akaun')
+
+  const sp = await searchParams
+  const setId = typeof sp.setId === 'string' ? sp.setId : null
   if (!setId) redirect('/')
+
+  const { id } = await params
+  const decodedId = safeDecode(id)
+  if (!decodedId) notFound()
+
   const watermark = session.user.email ?? session.user.name ?? 'SmartBank Study'
 
   const generatedSet = await prisma.generatedSet.findFirst({
@@ -66,7 +89,12 @@ export default async function QuestionPage({ params, searchParams }: Props) {
   if (!generatedSet) redirect('/')
 
   const navIds = generatedSet.items.map((i) => i.questionId)
-  if (!navIds.includes(q.id)) redirect('/')
+  if (!navIds.includes(decodedId)) redirect('/')
+
+  const q = await prisma.question.findFirst({
+    where: { id: decodedId, aktif: true },
+  })
+  if (!q) notFound()
   const backHref = generatedSet.mode === 'SET' ? `/matematik/set/hasil?id=${encodeURIComponent(setId)}` : `/pantas?id=${encodeURIComponent(setId)}`
   const backLabel = generatedSet.mode === 'SET' ? 'Set Soalan' : 'Soalan Pantas'
 
@@ -176,16 +204,16 @@ export default async function QuestionPage({ params, searchParams }: Props) {
             </dd>
           </div>
           <div className="flex min-h-11 items-center justify-between gap-3 py-3">
-            <dt className="text-xs text-muted">Jenis</dt>
-            <dd className="flex items-center gap-2">
+            <dt className="shrink-0 text-xs text-muted">Jenis</dt>
+            <dd className="flex min-w-0 items-center gap-2">
               {q.bercampur && <NeutralChip>Bercampur</NeutralChip>}
               <span className="font-semibold capitalize">{q.jenis}</span>
             </dd>
           </div>
           {q.atribusi && (
             <div className="flex min-h-11 items-center justify-between gap-3 py-3">
-              <dt className="text-xs text-muted">Sumber</dt>
-              <dd className="truncate text-xs text-muted">{q.atribusi}</dd>
+              <dt className="shrink-0 text-xs text-muted">Sumber</dt>
+              <dd className="min-w-0 truncate text-xs text-muted">{q.atribusi}</dd>
             </div>
           )}
         </dl>

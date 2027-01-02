@@ -36,7 +36,26 @@ export default async function PantasPage({ searchParams }: Props) {
     include: {
       items: {
         orderBy: { turutan: 'asc' },
-        include: { question: true },
+        select: {
+          id: true,
+          turutan: true,
+          question: {
+            select: {
+              id: true,
+              paparanKertas: true,
+              nomborSoalan: true,
+              jenis: true,
+              babUtama: true,
+              babSampingan: true,
+              markah: true,
+              jawapanStatus: true,
+              imejKey: true,
+              bercampur: true,
+              jawapanHuruf: true,
+              skemaKey: true,
+            },
+          },
+        },
       },
     },
   })
@@ -72,7 +91,10 @@ export default async function PantasPage({ searchParams }: Props) {
         {generatedSet.babKod.map((k) => (
           <ChapterChip key={k} kod={k} />
         ))}
-        <Link href="/matematik" className="text-xs font-semibold text-primary underline-offset-2 hover:underline">
+        <Link
+          href="/matematik"
+          className="inline-flex min-h-11 items-center rounded-md px-2 text-xs font-semibold text-primary underline-offset-2 hover:underline"
+        >
           Jana baru
         </Link>
       </p>
@@ -139,8 +161,11 @@ export default async function PantasPage({ searchParams }: Props) {
       </p>
 
       <p className="text-xs leading-relaxed text-muted">
-        Jika terjumpa kertas yang mempunyai kerosakan yang fatal, sila screenshot, dan laporkan di{' '}
-        <Link href="/akaun#maklum-balas" className="font-semibold text-primary underline underline-offset-2">
+        Terjumpa soalan rosak teruk? Tangkap skrin dan laporkan di{' '}
+        <Link
+          href="/akaun#maklum-balas"
+          className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-2"
+        >
           maklum balas
         </Link>
         .

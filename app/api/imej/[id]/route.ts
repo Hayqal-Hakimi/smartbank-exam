@@ -25,7 +25,12 @@ export async function GET(
     }
 
     const { id } = await ctx.params
-    const questionId = decodeURIComponent(id)
+    let questionId: string
+    try {
+      questionId = decodeURIComponent(id)
+    } catch {
+      return NextResponse.json({ error: 'Imej tidak ditemui.' }, { status: 400 })
+    }
     const sp = request.nextUrl.searchParams
     const jenis = sp.get('jenis') === 'skema' ? 'skema' : 'soalan'
     const setId = sp.get('setId')

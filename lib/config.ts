@@ -48,7 +48,7 @@ const MAX_SET = Number(process.env.MAX_SET_LIMIT || 6)
 const MAX_RESET_HOURS = Number(process.env.MAX_RESET_HOURS || 24)
 
 function resetLabel(hours: number): string {
-  if (hours >= 24 && hours % 24 === 0 && hours !== 24) return `${hours / 24} hari`
+  if (hours >= 24 && hours % 24 === 0) return `${hours / 24} hari`
   return `${hours} jam`
 }
 
@@ -73,7 +73,7 @@ export const PLAN_POLICIES: Record<PlanTier, PlanPolicy> = {
   PRO: {
     id: 'PRO',
     nama: 'PRO',
-    hargaLabel: 'RM5 / bulan',
+    hargaLabel: 'RM5 / 28 hari',
     amountSen: 500,
     pantasLimit: PRO_PANTAS,
     setLimit: PRO_SET,
@@ -90,7 +90,7 @@ export const PLAN_POLICIES: Record<PlanTier, PlanPolicy> = {
   MAX: {
     id: 'MAX',
     nama: 'MAX',
-    hargaLabel: 'RM8 / bulan',
+    hargaLabel: 'RM8 / 28 hari',
     amountSen: 800,
     pantasLimit: MAX_PANTAS,
     setLimit: MAX_SET,

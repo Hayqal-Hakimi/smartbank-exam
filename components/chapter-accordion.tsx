@@ -33,21 +33,27 @@ export function ChapterAccordion({ dipilih, setDipilih, max, counts, bakiPeribad
     return () => window.clearTimeout(timer)
   }, [open, render])
 
-  const hantarCalon = useCallback((term: string) => {
+  const hantarCalon = useCallback(async (term: string) => {
     if (!term || dihantarRef.current.has(term)) return
     dihantarRef.current.add(term)
-    void fetch('/api/keywords/candidate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ term }),
-    }).catch(() => {})
-    setNotisCalon(NOTIS_CALON)
+    try {
+      const res = await fetch('/api/keywords/candidate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ term }),
+      })
+      if (!res.ok) return
+      const data = (await res.json().catch(() => null)) as { recorded?: boolean } | null
+      if (data?.recorded) setNotisCalon(NOTIS_CALON)
+    } catch {
+      // Abaikan ralat rangkaian bagi rekod calon kata kunci.
+    }
   }, [])
 
   useEffect(() => {
     if (!carian.isUnknown) return
     const term = carian.query
-    const timer = window.setTimeout(() => hantarCalon(term), 800)
+    const timer = window.setTimeout(() => void hantarCalon(term), 800)
     return () => window.clearTimeout(timer)
   }, [carian.isUnknown, carian.query, hantarCalon])
 
@@ -127,7 +133,7 @@ export function ChapterAccordion({ dipilih, setDipilih, max, counts, bakiPeribad
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && carian.isUnknown) {
                   e.preventDefault()
-                  hantarCalon(carian.query)
+                  void hantarCalon(carian.query)
                 }
               }}
               placeholder="Cari kata kunci bab (cth. matriks, kuadratik)..."

@@ -26,7 +26,7 @@ const WHATSAPP_DONATION_URL = DONATION_WHATSAPP_NUMBER
   : null
 
 const WHATSAPP_MAKLUM_BALAS_URL = DONATION_WHATSAPP_NUMBER
-  ? `https://wa.me/${DONATION_WHATSAPP_NUMBER}?text=${encodeURIComponent('Saya ingin memberi maklum balas pada laman web anda , seperti penambahbaikan atau bug yang terjadi')}`
+  ? `https://wa.me/${DONATION_WHATSAPP_NUMBER}?text=${encodeURIComponent('Saya ingin berkongsi maklum balas atau melaporkan pepijat di SmartBank Study.')}`
   : null
 
 const PAYMENT_PROPS = {
@@ -36,13 +36,22 @@ const PAYMENT_PROPS = {
   whatsappMaklumBalasUrl: WHATSAPP_MAKLUM_BALAS_URL,
 } as const
 
-export default async function AkaunPage() {
+type Props = {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>
+}
+
+export default async function AkaunPage({ searchParams }: Props) {
+  const sp = searchParams ? await searchParams : {}
+  const rawCb = typeof sp.callbackUrl === 'string' ? sp.callbackUrl : ''
+  const callbackUrl =
+    rawCb.startsWith('/') && !rawCb.startsWith('//') && !rawCb.includes('\\') ? rawCb : '/akaun'
   const session = await auth()
 
   if (!session?.user?.id) {
     return (
       <AkaunClient
         authenticated={false}
+        callbackUrl={callbackUrl}
         googleConfigured={isGoogleAuthConfigured}
         localTest={APP_CONFIG.localTest}
         telegramLinks={{ PRO: null, MAX: null }}
@@ -77,7 +86,7 @@ export default async function AkaunPage() {
   const [quota, devices, savedSets, payments] = await Promise.all([
     getUserQuotaStatus(session.user.id, new Date(), { deviceToken }),
     prisma.userDevice.findMany({
-      where: { userId: session.user.id },
+      where: { userId: session.user.id, revokedAt: null },
       orderBy: { lastSeenAt: 'desc' },
       select: { id: true, userAgent: true, lastIp: true, lastSeenAt: true },
     }),
@@ -97,6 +106,7 @@ export default async function AkaunPage() {
   return (
     <AkaunClient
       authenticated
+      callbackUrl={callbackUrl}
       googleConfigured={isGoogleAuthConfigured}
       localTest={APP_CONFIG.localTest}
       telegramLinks={buildPaymentTelegramLinks(session.user.id)}

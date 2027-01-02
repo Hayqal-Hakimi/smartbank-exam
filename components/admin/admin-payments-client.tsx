@@ -30,6 +30,7 @@ export type DeviceFlag = {
   key: string
   jumlahAkaun: number
   jumlahToken: number
+  terakhir: string
   overLimit: boolean
   accounts: FlagAccount[]
 }
@@ -37,6 +38,7 @@ export type DeviceFlag = {
 export type IpFlag = {
   ip: string
   jumlahAkaun: number
+  terakhir: string
   accounts: FlagAccount[]
 }
 
@@ -59,6 +61,12 @@ type Props = {
 
 type Filter = 'ALL' | PaymentStatus
 const FILTERS: Filter[] = ['ALL', 'PENDING', 'APPROVED', 'REJECTED']
+const FILTER_LABEL: Record<Filter, string> = {
+  ALL: 'Semua',
+  PENDING: 'Menunggu',
+  APPROVED: 'Diluluskan',
+  REJECTED: 'Ditolak',
+}
 
 const DEFAULT_REJECT_NOTE = 'ID tiada dalam penyata'
 
@@ -83,7 +91,7 @@ function StatusBadge({ status }: { status: PaymentStatus }) {
             : 'bg-warn-bg text-warn',
       )}
     >
-      {status}
+      {FILTER_LABEL[status]}
     </span>
   )
 }
@@ -99,9 +107,11 @@ export function AdminPaymentsClient({
   telegramPreview,
 }: Props) {
   const [items, setItems] = useState(initialItems)
+  const [liveStats, setLiveStats] = useState(stats)
   const [filter, setFilter] = useState<Filter>('ALL')
   const [busyId, setBusyId] = useState<string | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
+  const [reasons, setReasons] = useState<Record<string, string>>({})
+  const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null)
 
   const counts: Record<Filter, number> = {
     ALL: items.length,
@@ -114,15 +124,16 @@ export function AdminPaymentsClient({
   async function decide(id: string, decision: 'APPROVE' | 'REJECT') {
     setBusyId(id)
     setMessage(null)
+    const reason = decision === 'REJECT' ? reasons[id]?.trim() : undefined
     try {
       const res = await fetch(`/api/admin/payments/${encodeURIComponent(id)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ decision }),
+        body: JSON.stringify(reason ? { decision, reason } : { decision }),
       })
       const data = await res.json().catch(() => null)
       if (!res.ok) {
-        setMessage(data?.error || 'Gagal memproses permohonan.')
+        setMessage({ text: data?.error || 'Gagal memproses permohonan.', isError: true })
         return
       }
       setItems((prev) =>
@@ -136,23 +147,31 @@ export function AdminPaymentsClient({
             : item,
         ),
       )
-      setMessage(`Permohonan ${decision === 'APPROVE' ? 'diluluskan' : 'ditolak'}.`)
+      setLiveStats((prev) => ({
+        pending: Math.max(0, prev.pending - 1),
+        approved30: prev.approved30 + (decision === 'APPROVE' ? 1 : 0),
+        rejected30: prev.rejected30 + (decision === 'REJECT' ? 1 : 0),
+      }))
+      setMessage({
+        text: `Permohonan ${decision === 'APPROVE' ? 'diluluskan' : 'ditolak'}.`,
+        isError: false,
+      })
     } catch {
-      setMessage('Ralat rangkaian. Cuba semula.')
+      setMessage({ text: 'Ralat rangkaian. Cuba semula.', isError: true })
     } finally {
       setBusyId(null)
     }
   }
 
   const statCards = [
-    { label: 'Menunggu semakan', value: stats.pending, warna: 'text-warn' },
-    { label: `Diluluskan (${statsWindowDays} hari)`, value: stats.approved30, warna: 'text-ok' },
-    { label: `Ditolak (${statsWindowDays} hari)`, value: stats.rejected30, warna: 'text-danger' },
+    { label: 'Menunggu semakan', value: liveStats.pending, warna: 'text-warn' },
+    { label: `Diluluskan (${statsWindowDays} hari)`, value: liveStats.approved30, warna: 'text-ok' },
+    { label: `Ditolak (${statsWindowDays} hari)`, value: liveStats.rejected30, warna: 'text-danger' },
   ]
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {statCards.map((s) => (
           <div key={s.label} className="flex flex-col gap-1 rounded-lg border bg-surface p-3">
             <span className={cn('text-2xl font-bold leading-none', s.warna)}>{s.value}</span>
@@ -162,7 +181,15 @@ export function AdminPaymentsClient({
       </div>
 
       {message && (
-        <p className="rounded-md bg-accent px-3 py-2 text-xs font-semibold text-primary">{message}</p>
+        <p
+          role={message.isError ? 'alert' : 'status'}
+          className={cn(
+            'rounded-md px-3 py-2 text-xs font-semibold',
+            message.isError ? 'bg-danger-bg text-danger' : 'bg-ok-bg text-ok',
+          )}
+        >
+          {message.text}
+        </p>
       )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_356px] lg:items-start">
@@ -180,13 +207,13 @@ export function AdminPaymentsClient({
                   aria-selected={filter === f}
                   onClick={() => setFilter(f)}
                   className={cn(
-                    'flex min-h-9 shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-semibold transition-colors',
+                    'flex min-h-11 shrink-0 items-center gap-1 rounded-md border px-3 text-xs font-semibold transition-colors',
                     filter === f
                       ? 'border-primary bg-primary text-white'
                       : 'border-border bg-surface text-muted hover:border-primary hover:text-primary',
                   )}
                 >
-                  {f === 'ALL' ? 'Semua' : f}
+                  {FILTER_LABEL[f]}
                   <span>{counts[f]}</span>
                 </button>
               ))}
@@ -211,31 +238,43 @@ export function AdminPaymentsClient({
 
                   <div className="flex flex-col gap-0.5 text-xs">
                     <span className="break-all font-mono">{`Ref: ${item.transactionRef}`}</span>
-                    <span>{`Tempat: ${item.tempat || '—'}`}</span>
+                    <span>{`Tempat: ${item.tempat || '-'}`}</span>
                     <span className="text-muted">{`Dihantar ${formatWaktuMY(item.createdAt)}`}</span>
                   </div>
 
                   {item.status === 'PENDING' && (
-                    <div className="grid grid-cols-2 gap-2 pt-1">
-                      <Button size="sm" disabled={busyId === item.id} onClick={() => decide(item.id, 'APPROVE')}>
-                        Luluskan
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
+                    <div className="flex flex-col gap-2 pt-1">
+                      <input
+                        type="text"
+                        value={reasons[item.id] ?? ''}
+                        onChange={(e) => setReasons((prev) => ({ ...prev, [item.id]: e.target.value }))}
+                        maxLength={200}
+                        placeholder="Sebab tolak (pilihan)..."
+                        aria-label={`Sebab tolak untuk ${item.transactionRef}`}
                         disabled={busyId === item.id}
-                        onClick={() => decide(item.id, 'REJECT')}
-                      >
-                        Tolak
-                      </Button>
+                        className="min-h-11 rounded-md border bg-surface px-3 text-xs placeholder:text-muted"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button size="sm" disabled={busyId === item.id} onClick={() => decide(item.id, 'APPROVE')}>
+                          Luluskan
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busyId === item.id}
+                          onClick={() => decide(item.id, 'REJECT')}
+                        >
+                          Tolak
+                        </Button>
+                      </div>
                     </div>
                   )}
 
                   {item.status === 'APPROVED' && (
-                    <p className="text-xs font-medium text-ok">{`Diluluskan — pelan aktif ${paidPlanDurationDays} hari`}</p>
+                    <p className="text-xs font-medium text-ok">{`Diluluskan: pelan aktif ${paidPlanDurationDays} hari`}</p>
                   )}
                   {item.status === 'REJECTED' && (
-                    <p className="text-xs font-medium text-danger">{`Ditolak — ${item.reviewNote || DEFAULT_REJECT_NOTE}`}</p>
+                    <p className="text-xs font-medium text-danger">{`Ditolak: ${item.reviewNote || DEFAULT_REJECT_NOTE}`}</p>
                   )}
                 </li>
               ))}
@@ -259,7 +298,7 @@ export function AdminPaymentsClient({
               Peranti sama, ramai akaun
             </h2>
             <p className="text-xs text-muted">
-              {`Had ${maxAkaun} akaun per peranti. Flag untuk semakan manual sahaja — tiada blok automatik.`}
+              {`Had ${maxAkaun} akaun per peranti. Flag untuk semakan manual sahaja (tiada blok automatik).`}
             </p>
             {deviceFlags.length === 0 ? (
               <p className="text-xs text-muted">Tiada peranti dengan lebih 1 akaun.</p>
@@ -271,11 +310,11 @@ export function AdminPaymentsClient({
                   return (
                     <li key={f.key} className="flex flex-col gap-1 rounded-md bg-bg p-2 text-xs">
                       <p className={cn('font-semibold', f.overLimit && 'text-danger')}>
-                        {`Peranti ${shortKey(f.key)} · ${f.jumlahAkaun} akaun`}
+                        {`Peranti ${shortKey(f.key)} · ${f.jumlahAkaun} akaun · ${formatWaktuMY(f.terakhir)}`}
                       </p>
                       <ul className="flex flex-col gap-0.5 text-muted">
                         {shown.map((a) => (
-                          <li key={a.id}>{`• ${a.label} — ${a.plan}`}</li>
+                          <li key={a.id}>{`• ${a.label} · ${a.plan}`}</li>
                         ))}
                         {lagi > 0 && <li>{`• +${lagi} akaun lagi`}</li>}
                       </ul>
@@ -291,7 +330,7 @@ export function AdminPaymentsClient({
               IP sama, ramai akaun
             </h2>
             <p className="text-xs text-muted">
-              IP sekolah/kongsi lazimnya dikongsi ramai — semak secara manual sahaja.
+              IP sekolah/kongsi lazimnya dikongsi ramai. Semak secara manual sahaja.
             </p>
             {ipFlags.length === 0 ? (
               <p className="text-xs text-muted">Tiada IP dengan lebih 1 akaun.</p>
@@ -303,11 +342,11 @@ export function AdminPaymentsClient({
                   return (
                     <li key={f.ip} className="flex flex-col gap-1 rounded-md bg-bg p-2 text-xs">
                       <p className="font-semibold">
-                        {`IP ${f.ip} · ${statsWindowDays} hari · ${f.jumlahAkaun} akaun`}
+                        {`IP ${f.ip} · ${f.jumlahAkaun} akaun · ${formatWaktuMY(f.terakhir)}`}
                       </p>
                       <ul className="flex flex-col gap-0.5 text-muted">
                         {shown.map((a) => (
-                          <li key={a.id}>{`• ${a.label} — ${a.plan}`}</li>
+                          <li key={a.id}>{`• ${a.label} · ${a.plan}`}</li>
                         ))}
                         {lagi > 0 && <li>{`• +${lagi} akaun lagi`}</li>}
                       </ul>

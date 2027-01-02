@@ -44,7 +44,7 @@ export function JenisPicker({ tajuk, opsyen, nilai, onPilih, disabled = false, n
               onChange={() => onPilih(o.value)}
               className="size-5 shrink-0 accent-primary focus-visible:outline-none"
             />
-            <span className="flex flex-1 items-baseline justify-between gap-2">
+            <span className="flex flex-1 flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
               <span className="text-sm font-semibold">{o.nama}</span>
               {o.butiran && <span className="text-xs text-muted">{o.butiran}</span>}
             </span>

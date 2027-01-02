@@ -7,7 +7,11 @@ export async function GET() {
   try {
     const session = await auth()
     const chapterData = await getChapterCounts(session?.user?.id ?? null)
-    return NextResponse.json(chapterData)
+    const res = NextResponse.json(chapterData)
+    if (!session?.user?.id) {
+      res.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600')
+    }
+    return res
   } catch (err) {
     return handleApiError(err)
   }

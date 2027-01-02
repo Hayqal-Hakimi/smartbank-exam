@@ -29,6 +29,8 @@ export function ZoomableImage({
   const [segmen, setSegmen] = useState(0)
   const [natural, setNatural] = useState<Size | null>(null)
   const [failed, setFailed] = useState(false)
+  const [zoomErr, setZoomErr] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const sentuh = useRef<{ id: number; x: number; y: number } | null>(null)
   const abaikanKlik = useRef(false)
   const membuka = useRef(false)
@@ -60,6 +62,7 @@ export function ZoomableImage({
   const bukaPaparan = async () => {
     if (failed || membuka.current) return
     membuka.current = true
+    setZoomErr(null)
     try {
       let saiz = natural ?? (pecahan ? { w: pecahan.w, h: pecahan.h } : null)
       if (!saiz) {
@@ -71,7 +74,7 @@ export function ZoomableImage({
         })
       }
       if (!saiz || !(saiz.w > 0) || !(saiz.h > 0)) {
-        window.alert('Paparan penuh tidak dapat dibuka. Sila cuba lagi.')
+        setZoomErr('Paparan penuh tidak dapat dibuka. Sila cuba lagi.')
         return
       }
 
@@ -93,11 +96,30 @@ export function ZoomableImage({
       })
       lightbox.loadAndOpen(0, [{ src, width: saiz.w, height: saiz.h, alt }])
     } catch {
-      window.alert('Paparan penuh tidak dapat dibuka. Sila cuba lagi.')
+      setZoomErr('Paparan penuh tidak dapat dibuka. Sila cuba lagi.')
     } finally {
       membuka.current = false
     }
   }
+
+  const kotakGagal = (
+    <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-md bg-surface-2 p-4 text-center">
+      <p role="alert" className="text-sm text-muted">
+        Imej tidak dapat dimuatkan.
+      </p>
+      <button
+        type="button"
+        onClick={() => {
+          setFailed(false)
+          setZoomErr(null)
+          setAttempt((n) => n + 1)
+        }}
+        className={buttonVariants({ variant: 'outline', size: 'sm' })}
+      >
+        Cuba lagi
+      </button>
+    </div>
+  )
 
   const tombol = (
     <button
@@ -136,16 +158,13 @@ export function ZoomableImage({
       className="imej-lindungi group relative block w-full cursor-zoom-in rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       aria-label={`${alt} — ketik untuk buka dalam paparan penuh dan zoom`}
     >
-      {failed ? (
-        <span className="flex min-h-40 items-center justify-center rounded-md bg-surface-2 text-sm text-muted">
-          Imej tidak dapat dimuatkan.
-        </span>
-      ) : pecahanAktif ? (
+      {pecahanAktif ? (
         <span
           className="relative block w-full overflow-hidden rounded-md"
           style={{ aspectRatio: `${pecahanAktif.w} / ${pecahanAktif.h * (hujung - mula)}` }}
         >
           <img
+            key={attempt}
             src={src}
             alt={alt}
             draggable={false}
@@ -161,10 +180,13 @@ export function ZoomableImage({
         </span>
       ) : (
         <img
+          key={attempt}
           src={src}
           alt={alt}
           draggable={false}
-          className={cn('imej-lindungi block select-none', className)}
+          width={natural?.w}
+          height={natural?.h}
+          className={cn('imej-lindungi block min-h-32 w-full bg-surface-2 select-none', className)}
           onLoad={(event) => {
             const img = event.currentTarget
             setNatural({ w: img.naturalWidth, h: img.naturalHeight })
@@ -200,21 +222,25 @@ export function ZoomableImage({
     </button>
   )
 
-  return pecahanAktif ? (
-    <div
-      className="flex flex-col gap-2"
-      onKeyDown={(event) => {
-        if (event.key === 'ArrowLeft') {
-          event.preventDefault()
-          pergi(-1)
-        } else if (event.key === 'ArrowRight') {
-          event.preventDefault()
-          pergi(1)
-        }
-      }}
-    >
-      {tombol}
-      <div className="flex items-center justify-between gap-2">
+  const paparan = failed ? kotakGagal : tombol
+
+  return (
+    <>
+      {pecahanAktif ? (
+        <div
+          className="flex flex-col gap-2"
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowLeft') {
+              event.preventDefault()
+              pergi(-1)
+            } else if (event.key === 'ArrowRight') {
+              event.preventDefault()
+              pergi(1)
+            }
+          }}
+        >
+          {paparan}
+          <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => pergi(-1)}
@@ -248,9 +274,16 @@ export function ZoomableImage({
           <span className="hidden sm:inline">Seterusnya</span>
           <ChevronRight className="size-4" aria-hidden="true" />
         </button>
-      </div>
-    </div>
-  ) : (
-    tombol
+          </div>
+        </div>
+      ) : (
+        paparan
+      )}
+      {zoomErr && (
+        <p role="status" className="mt-2 text-xs font-medium text-danger">
+          {zoomErr}
+        </p>
+      )}
+    </>
   )
 }

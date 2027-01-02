@@ -19,15 +19,17 @@ export type QuotaSummary = {
   unlimited?: boolean
 }
 
+export type QuotaErrorCode =
+  | 'QUOTA_EXCEEDED'
+  | 'DEVICE_CAP_REACHED'
+  | 'UNAUTHORIZED'
+  | 'STOCK_INSUFFICIENT'
+
 export class QuotaError extends Error {
-  code: 'QUOTA_EXCEEDED' | 'DEVICE_CAP_REACHED' | 'UNAUTHORIZED'
+  code: QuotaErrorCode
   status: number
 
-  constructor(
-    code: 'QUOTA_EXCEEDED' | 'DEVICE_CAP_REACHED' | 'UNAUTHORIZED',
-    message: string,
-    status = 429,
-  ) {
+  constructor(code: QuotaErrorCode, message: string, status = 429) {
     super(message)
     this.code = code
     this.status = status
@@ -373,13 +375,19 @@ async function ensureDeviceAllowed(
     return
   }
 
-  // Had akaun berbeza per peranti: akaun baharu ke-(max+1) masih boleh log masuk tetapi jana disekat.
+  const cooldownCutoff = new Date(params.now.getTime() - cooldownMs)
+
+  // Had akaun berbeza per peranti (termasuk rekod nyahpaut dalam tempoh cooldown): akaun ke-(max+1) tidak boleh jana.
   const linked = await tx.userDevice.findMany({
     where: {
-      revokedAt: null,
-      OR: [
-        { deviceToken: params.deviceToken },
-        ...(params.fingerprint ? [{ fingerprint: params.fingerprint }] : []),
+      AND: [
+        { OR: [{ revokedAt: null }, { revokedAt: { gt: cooldownCutoff } }] },
+        {
+          OR: [
+            { deviceToken: params.deviceToken },
+            ...(params.fingerprint ? [{ fingerprint: params.fingerprint }] : []),
+          ],
+        },
       ],
     },
     select: { userId: true },
@@ -396,7 +404,6 @@ async function ensureDeviceAllowed(
     )
   }
 
-  const cooldownCutoff = new Date(params.now.getTime() - cooldownMs)
   const activeCount = await tx.userDevice.count({
     where: {
       userId: params.userId,
@@ -471,11 +478,18 @@ export async function consumeQuotaAndRun<T>(
       }
     }
 
-    const lockSource = (params.deviceToken ?? params.fingerprint)?.trim().toLowerCase()
-    if (lockSource) {
+    const lockKeys = Array.from(
+      new Set(
+        [
+          params.deviceToken ? `tok:${params.deviceToken.trim().toLowerCase()}` : null,
+          params.fingerprint ? `fp:${params.fingerprint.trim().toLowerCase()}` : null,
+        ].filter((k): k is string => Boolean(k)),
+      ),
+    ).sort()
+    for (const key of lockKeys) {
       await tx.$queryRawUnsafe(
         `SELECT pg_advisory_xact_lock(hashtext('sb_device:' || $1))::text AS lock`,
-        lockSource,
+        key,
       )
     }
 

@@ -5,6 +5,8 @@ import { APP_CONFIG } from '@/lib/config'
 import { formatAdminPaymentDm } from '@/lib/telegram'
 import { prisma } from '@/lib/prisma'
 import { PageTitle } from '@/components/shared'
+import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { signOutAction } from '@/app/akaun/actions'
 import {
   AdminPaymentsClient,
@@ -25,12 +27,14 @@ export default async function AdminPage() {
 
   if (!session?.user?.id || session.user.role !== 'ADMIN') {
     return (
-      <div className="flex flex-col gap-3">
-        <PageTitle title="Akses Terhad" description="Halaman ini hanya untuk pentadbir." />
-        <Link href="/akaun" className="text-sm font-semibold text-primary underline">
-          Kembali ke Akaun
-        </Link>
-      </div>
+      <main className="mx-auto flex min-h-dvh w-full max-w-[1120px] flex-col justify-center gap-4 px-4 py-8">
+        <div className="flex max-w-md flex-col gap-4 rounded-lg border bg-surface p-5">
+          <PageTitle title="Akses Terhad" description="Halaman ini hanya untuk pentadbir." />
+          <Link href="/akaun" className={cn(buttonVariants({ variant: 'outline' }), 'w-fit')}>
+            Kembali ke Akaun
+          </Link>
+        </div>
+      </main>
     )
   }
 
@@ -53,6 +57,7 @@ export default async function AdminPage() {
       where: { status: 'REJECTED', reviewedAt: { gte: since } },
     }),
     prisma.userDevice.findMany({
+      where: { revokedAt: null },
       orderBy: { lastSeenAt: 'desc' },
       take: 500,
       select: {
@@ -102,6 +107,7 @@ export default async function AdminPage() {
       key,
       jumlahAkaun: v.akaun.size,
       jumlahToken: v.token.size,
+      terakhir: v.terakhir.toISOString(),
       overLimit: v.akaun.size > maxAkaun,
       accounts: Array.from(v.akaun.values()).map(ringkasAkaun),
     }))
@@ -111,6 +117,7 @@ export default async function AdminPage() {
     if (!e.ipAddress) continue
     const entri = ipFlags.get(e.ipAddress) ?? { akaun: new Map(), terakhir: e.createdAt }
     entri.akaun.set(e.user.id, e.user)
+    if (e.createdAt > entri.terakhir) entri.terakhir = e.createdAt
     ipFlags.set(e.ipAddress, entri)
   }
   const ipBerbilang: IpFlag[] = Array.from(ipFlags.entries())
@@ -120,6 +127,7 @@ export default async function AdminPage() {
     .map(([ip, v]) => ({
       ip,
       jumlahAkaun: v.akaun.size,
+      terakhir: v.terakhir.toISOString(),
       accounts: Array.from(v.akaun.values()).map(ringkasAkaun),
     }))
 
@@ -129,7 +137,7 @@ export default async function AdminPage() {
         plan: latest.plan === 'MAX' ? 'MAX' : 'PRO',
         amountSen: latest.amountSen,
         transactionRef: latest.transactionRef,
-        tempat: latest.tempat ?? '—',
+        tempat: latest.tempat ?? '-',
         createdAt: latest.createdAt,
         userName: latest.user.name,
         userEmail: latest.user.email,
@@ -177,7 +185,7 @@ export default async function AdminPage() {
             <form action={signOutAction}>
               <button
                 type="submit"
-                className="min-h-9 rounded-md border bg-surface px-3 text-xs font-semibold hover:border-primary"
+                className="min-h-11 rounded-md border bg-surface px-3 text-xs font-semibold hover:border-primary"
               >
                 Log keluar
               </button>

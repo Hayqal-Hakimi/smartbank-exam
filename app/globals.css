@@ -1,6 +1,4 @@
 @import 'tailwindcss';
-@import 'tw-animate-css';
-@import 'shadcn/tailwind.css';
 
 /*
  * Satu-satunya sumber warna, jejari dan jarak.
@@ -34,7 +32,7 @@
 
   /* Warna jenama khusus mockup */
   --donation: #c20c18;
-  --whatsapp: #128c7e;
+  --whatsapp: #0f766e;
 
   --radius: 12px;
   --space-unit: 4px;
@@ -95,6 +93,16 @@
   :focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
+  }
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled,
+  [role='button'][aria-disabled='true'],
+  select:disabled {
+    cursor: not-allowed;
   }
 }
 

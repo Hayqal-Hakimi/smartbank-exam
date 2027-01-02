@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { ArrowLeft, Check, LogOut, Smartphone, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LockNote, SectionHeading } from '@/components/shared'
@@ -15,6 +14,7 @@ export type AccountClientProps = {
   authenticated: boolean
   googleConfigured: boolean
   localTest?: boolean
+  callbackUrl?: string
   telegramLinks: Record<'PRO' | 'MAX', string | null>
   transactionPlaces: readonly string[]
   paidPlanDurationDays: number
@@ -77,6 +77,7 @@ export function AkaunClient({
   authenticated,
   googleConfigured,
   localTest = false,
+  callbackUrl = '/akaun',
   telegramLinks,
   transactionPlaces,
   paidPlanDurationDays,
@@ -90,7 +91,6 @@ export function AkaunClient({
   payments: initialPayments,
   plans,
 }: AccountClientProps) {
-  const router = useRouter()
   const [quota, setQuota] = useState(initialQuota)
   const [selectedPlan, setSelectedPlan] = useState<'PRO' | 'MAX'>('MAX')
   const [transactionRef, setTransactionRef] = useState('')
@@ -102,6 +102,7 @@ export function AkaunClient({
   const [devices, setDevices] = useState(initialDevices)
   const [deviceErr, setDeviceErr] = useState<string | null>(null)
   const [savedSets, setSavedSets] = useState(initialSavedSets)
+  const [savedSetErr, setSavedSetErr] = useState<string | null>(null)
 
   useEffect(() => {
     if (!authenticated) return
@@ -137,9 +138,13 @@ export function AkaunClient({
           tempat,
         }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => null)
       if (!res.ok) {
-        setPayErr(data.error || 'Gagal menghantar rekod bayaran.')
+        setPayErr(data?.error || 'Gagal menghantar rekod bayaran.')
+        return
+      }
+      if (!data?.payment) {
+        setPayErr('Gagal menghantar rekod bayaran.')
         return
       }
       setPayments([
@@ -176,9 +181,17 @@ export function AkaunClient({
   }
 
   async function handleDeleteSavedSet(id: string) {
-    const res = await fetch(`/api/saved-sets/${encodeURIComponent(id)}`, { method: 'DELETE' })
-    if (res.ok) {
+    setSavedSetErr(null)
+    try {
+      const res = await fetch(`/api/saved-sets/${encodeURIComponent(id)}`, { method: 'DELETE' })
+      if (!res.ok) {
+        const data = await res.json().catch(() => null)
+        setSavedSetErr(data?.error || 'Gagal memadam set. Cuba lagi.')
+        return
+      }
       setSavedSets(savedSets.filter((s) => s.id !== id))
+    } catch {
+      setSavedSetErr('Ralat rangkaian semasa memadam set.')
     }
   }
 
@@ -187,19 +200,20 @@ export function AkaunClient({
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => (window.history.length > 1 ? router.back() : router.push('/'))}
-              aria-label="Kembali"
-              title="Kembali"
-              className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border bg-surface text-primary transition-[color,background-color,border-color,transform] duration-150 hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-safe:active:scale-[0.98] motion-reduce:transition-none"
+            <Link
+              href="/"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border bg-surface px-3 text-sm font-semibold text-primary transition-[color,background-color,border-color,transform] duration-150 hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-safe:active:scale-[0.98] motion-reduce:transition-none"
             >
               <ArrowLeft className="size-4" aria-hidden="true" />
-            </button>
+              Laman utama
+            </Link>
             <h1 className="text-xl font-semibold">{`Pelan: ${quota.policy.nama}`}</h1>
           </div>
           {user?.role === 'ADMIN' && (
-            <Link href="/admin" className="text-xs font-semibold text-primary underline">
+            <Link
+              href="/admin"
+              className="inline-flex min-h-11 items-center rounded-md px-2 text-xs font-semibold text-primary underline"
+            >
               Panel Admin
             </Link>
           )}
@@ -231,6 +245,7 @@ export function AkaunClient({
           </form>
         ) : googleConfigured ? (
           <form action={signInWithGoogle} className="w-full">
+            <input type="hidden" name="callbackUrl" value={callbackUrl} />
             <Button type="submit" variant="outline" className="w-full">
               <GoogleMark />
               Masuk dengan Google
@@ -276,7 +291,7 @@ export function AkaunClient({
         <SectionHeading>
           <span id="pelan">Pelan</span>
         </SectionHeading>
-        <ul className="grid auto-rows-fr gap-2">
+        <ul className="grid auto-rows-fr gap-2 md:grid-cols-3">
           {plans.map((p) => {
             const semasa = p.id === quota.plan
             return (
@@ -323,6 +338,11 @@ export function AkaunClient({
         <SectionHeading aside={!quota.policy.allowSaveSet ? <LockNote>MAX sahaja</LockNote> : undefined}>
           <span id="set-saya">Set saya</span>
         </SectionHeading>
+        {savedSetErr && (
+          <p role="alert" className="text-xs text-danger">
+            {savedSetErr}
+          </p>
+        )}
         {savedSets.length === 0 ? (
           <p className="rounded-lg border border-dashed bg-surface p-3 text-xs text-muted">
             {quota.policy.allowSaveSet
@@ -341,7 +361,7 @@ export function AkaunClient({
                 </div>
                 <Link
                   href={`/matematik/set/hasil?id=${encodeURIComponent(s.generatedSetId)}`}
-                  className="inline-flex min-h-9 items-center rounded-md border px-3 text-xs font-semibold hover:border-primary"
+                  className="inline-flex min-h-11 items-center rounded-md border px-3 text-xs font-semibold hover:border-primary"
                 >
                   Buka
                 </Link>
@@ -427,7 +447,7 @@ export function AkaunClient({
                     <span className={cn('text-sm font-semibold', active ? 'text-primary' : 'text-text')}>
                       {p.nama}
                     </span>
-                    <span className="text-xs text-muted">{`${p.harga} / ${paidPlanDurationDays} Hari`}</span>
+                    <span className="text-xs text-muted">{`${p.harga} / ${paidPlanDurationDays} hari`}</span>
                     <span className="mt-1 whitespace-pre-line text-[11px] leading-snug text-muted">
                       {p.ciri.join('\n')}
                     </span>
@@ -466,6 +486,7 @@ export function AkaunClient({
 
         <StepRow num={4} tajuk="Hantar ID transaksi">
           <form onSubmit={handlePaymentSubmit} className="flex flex-col gap-3">
+            <fieldset disabled={!authenticated} className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
               <label htmlFor="id-transaksi" className="text-xs font-semibold">
                 ID transaksi
@@ -479,6 +500,7 @@ export function AkaunClient({
                 autoComplete="off"
                 required
                 minLength={4}
+                maxLength={80}
                 placeholder="cth 2612131045XXXX"
                 className="min-h-11 rounded-md border bg-surface px-3 text-sm placeholder:text-muted focus-visible:border-primary"
               />
@@ -510,8 +532,17 @@ export function AkaunClient({
             <Button type="submit" disabled={payBusy || !authenticated} className="w-full">
               {payBusy ? 'Menghantar...' : 'Hantar ID Transaksi'}
             </Button>
-            {payMsg && <p className="text-xs font-medium text-ok">{payMsg}</p>}
-            {payErr && <p className="text-xs font-medium text-warn">{payErr}</p>}
+            {payMsg && (
+              <p role="status" className="text-xs font-medium text-ok">
+                {payMsg}
+              </p>
+            )}
+            {payErr && (
+              <p role="alert" className="text-xs font-medium text-danger">
+                {payErr}
+              </p>
+            )}
+            </fieldset>
           </form>
         </StepRow>
 
@@ -533,7 +564,7 @@ export function AkaunClient({
                 <li key={p.id} className="flex items-start justify-between gap-2 rounded border px-2 py-1.5">
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <span className="truncate font-mono">{`${p.plan} · ${p.transactionRef}`}</span>
-                    <span className="text-muted">{`${p.tempat || '—'} · ${formatWaktuMY(p.createdAt)}`}</span>
+                    <span className="text-muted">{`${p.tempat || '-'} · ${formatWaktuMY(p.createdAt)}`}</span>
                     {p.reviewNote && <span className="text-danger">{p.reviewNote}</span>}
                   </div>
                   <StatusPill status={p.status} />
@@ -548,12 +579,11 @@ export function AkaunClient({
         aria-labelledby="sumbangan-tajuk"
         className="flex flex-col gap-2 rounded-lg border bg-surface p-3"
       >
-        <h2 id="sumbangan-tajuk" className="text-base font-semibold text-donation">
+        <h2 id="sumbangan-tajuk" className="text-base font-semibold">
           Sumbangan
         </h2>
         <p className="text-xs leading-relaxed text-muted">
-          Bagi yang tertarik untuk membantu pengembangan SmartBank Study . bantuan anda sangat kami hargai untuk
-          mengembangkan dengan lebih baik
+          Ingin menyokong pembangunan SmartBank Study? Sumbangan anda membantu penambahbaikan laman.
         </p>
         {whatsappUrl && (
           <a
@@ -610,6 +640,12 @@ function StepRow({ num, tajuk, children }: { num: number; tajuk: string; childre
   )
 }
 
+const STATUS_LABEL: Record<'PENDING' | 'APPROVED' | 'REJECTED', string> = {
+  PENDING: 'Menunggu',
+  APPROVED: 'Diluluskan',
+  REJECTED: 'Ditolak',
+}
+
 function StatusPill({ status }: { status: 'PENDING' | 'APPROVED' | 'REJECTED' }) {
   return (
     <span
@@ -622,7 +658,7 @@ function StatusPill({ status }: { status: 'PENDING' | 'APPROVED' | 'REJECTED' })
             : 'bg-warn-bg text-warn',
       )}
     >
-      {status}
+      {STATUS_LABEL[status]}
     </span>
   )
 }
@@ -643,7 +679,7 @@ function Meter({ label, guna, had, nota }: { label: string; guna: number; had: n
         aria-valuemin={0}
         aria-valuemax={had}
         aria-valuenow={guna}
-        className="h-2 overflow-hidden rounded-sm bg-surface-2"
+        className="h-2 overflow-hidden rounded-sm bg-border/70"
       >
         <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
       </div>

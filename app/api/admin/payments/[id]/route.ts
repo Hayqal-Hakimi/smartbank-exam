@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { auth } from '@/auth'
 import { APP_CONFIG } from '@/lib/config'
 import { prisma } from '@/lib/prisma'
-import { handleApiError } from '@/lib/api-helpers'
+import { handleApiError, verifySameOrigin, withNoStore } from '@/lib/api-helpers'
 
 const decisionSchema = z.object({
   decision: z.enum(['APPROVE', 'REJECT']),
@@ -16,6 +16,8 @@ type RouteContext = { params: Promise<{ id: string }> }
 
 export async function POST(request: NextRequest, ctx: RouteContext) {
   try {
+    const badOrigin = verifySameOrigin(request)
+    if (badOrigin) return badOrigin
     const session = await auth()
     const email = session?.user?.email?.toLowerCase()
     const isAdmin =
@@ -23,7 +25,9 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
       (session!.user.role === 'ADMIN' || (Boolean(email) && APP_CONFIG.adminEmails.includes(email!)))
 
     if (!isAdmin) {
-      return NextResponse.json({ error: 'Akses pentadbir sahaja.' }, { status: 403 })
+      return withNoStore(
+        NextResponse.json({ error: 'Akses pentadbir sahaja.' }, { status: 403 }),
+      )
     }
 
     const { id } = await ctx.params
@@ -122,7 +126,7 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
       return { status: 200 as const, body: { ok: true, payment: updated } }
     })
 
-    return NextResponse.json(result.body, { status: result.status })
+    return withNoStore(NextResponse.json(result.body, { status: result.status }))
   } catch (err) {
     return handleApiError(err)
   }

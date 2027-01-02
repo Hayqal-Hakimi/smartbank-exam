@@ -33,8 +33,9 @@ export async function getChapterCounts(
 export async function getInitialSkrin1Data() {
   const session = await auth()
   const userId = session?.user?.id ?? null
-  const cookieStore = await cookies()
-  const deviceToken = cookieStore.get(APP_CONFIG.deviceCookieName)?.value ?? null
+  const deviceToken = userId
+    ? ((await cookies()).get(APP_CONFIG.deviceCookieName)?.value ?? null)
+    : null
 
   const [chapterData, q] = await Promise.all([
     getChapterCounts(userId),

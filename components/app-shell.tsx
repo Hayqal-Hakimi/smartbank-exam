@@ -27,6 +27,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const tabs = diMatematik ? TABS_MATEMATIK : TABS_SUBJEK
   const modFokus =
     pathname.startsWith('/soalan') || pathname.startsWith('/pantas') || pathname.startsWith('/matematik/set/hasil')
+  const adaBarBawah =
+    pathname === '/matematik' || pathname === '/matematik/set' || pathname === '/matematik/set/hasil'
 
   if (onAdmin) return <>{children}</>
 
@@ -88,9 +90,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
       )}
 
-      <main className={cn('flex flex-1 flex-col px-4 pt-4 md:px-6 md:pt-6 md:pb-10', diMatematik ? 'pb-24' : 'pb-10')}>
+      <main
+        className={cn(
+          'flex flex-1 flex-col px-4 pt-4 md:px-6 md:pt-6',
+          adaBarBawah
+            ? !modFokus
+              ? 'pb-[calc(73px+env(safe-area-inset-bottom))] md:pb-0'
+              : 'pb-0'
+            : 'pb-10',
+        )}
+      >
         {children}
       </main>
+
+      {!modFokus && (
+      <footer className="border-t px-4 py-4 md:px-6">
+        <nav aria-label="Pautan sah" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+          <Link href="/privasi" className="inline-flex min-h-11 items-center hover:text-text hover:underline">
+            Dasar Privasi
+          </Link>
+          <Link href="/terma" className="inline-flex min-h-11 items-center hover:text-text hover:underline">
+            Terma Perkhidmatan
+          </Link>
+        </nav>
+      </footer>
+      )}
 
       {!modFokus && diMatematik && (
       <nav

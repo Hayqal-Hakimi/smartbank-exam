@@ -16,7 +16,7 @@ export function TapisJawapan({ aktif, onTukar }: Props) {
         <span className="min-w-0 flex-1 leading-snug">Hanya soalan yang ada skema</span>
       </label>
       <p className="px-1 text-xs leading-relaxed text-muted">
-        Beberapa set soalan tidak mempunyai skema jawapan, tetapi masih ada cadangan jawapan dan masih boleh dijawab.
+        Sesetengah soalan tiada skema rasmi, namun masih ada cadangan jawapan.
       </p>
     </div>
   )

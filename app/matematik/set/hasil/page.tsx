@@ -6,8 +6,9 @@ import { auth } from '@/auth'
 import { prisma } from '@/lib/prisma'
 import { PLAN_POLICIES } from '@/lib/config'
 import { getEffectivePlan } from '@/lib/quota'
+import { getChapter } from '@/lib/chapters'
 import { getSetType } from '@/lib/sets'
-import { ChapterChip } from '@/components/shared'
+import { ChapterChip, PageTitle } from '@/components/shared'
 import { QuestionCard } from '@/components/question-card'
 import { PdfActions } from '@/components/pdf-actions'
 
@@ -31,7 +32,26 @@ export default async function SetResultPage({ searchParams }: Props) {
       include: {
         items: {
           orderBy: { turutan: 'asc' },
-          include: { question: true },
+          select: {
+            id: true,
+            turutan: true,
+            question: {
+              select: {
+                id: true,
+                paparanKertas: true,
+                nomborSoalan: true,
+                jenis: true,
+                babUtama: true,
+                babSampingan: true,
+                markah: true,
+                jawapanStatus: true,
+                imejKey: true,
+                bercampur: true,
+                jawapanHuruf: true,
+                skemaKey: true,
+              },
+            },
+          },
         },
       },
     }),
@@ -71,17 +91,22 @@ export default async function SetResultPage({ searchParams }: Props) {
         Set Soalan
       </Link>
 
-      <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">Set anda</h1>
-        <p className="text-sm text-muted tabular-nums">
-          {`${generatedSet.babKod.length} bab · ${spesifikasi?.nama ?? generatedSet.jenis} · ${items.length} unit · ${generatedSet.jumlahMarkah} markah`}
-        </p>
-        <p className="flex flex-wrap gap-1 pt-1">
-          {generatedSet.babKod.map((k) => (
-            <ChapterChip key={k} kod={k} />
-          ))}
-        </p>
-      </div>
+      <PageTitle
+        title="Set anda"
+        description={`${generatedSet.babKod.length} bab · ${spesifikasi?.nama ?? generatedSet.jenis} · ${items.length} unit · ${generatedSet.jumlahMarkah} markah.`}
+      />
+
+      <p className="flex flex-wrap items-center gap-1">
+        {generatedSet.babKod.map((k) => (
+          <ChapterChip key={k} kod={k} />
+        ))}
+        <Link
+          href="/matematik/set"
+          className="inline-flex min-h-11 items-center rounded-md px-2 text-xs font-semibold text-primary underline-offset-2 hover:underline"
+        >
+          Jana baru
+        </Link>
+      </p>
 
       {generatedSet.notaTambahan && (
         <p className="rounded-lg border border-primary/30 bg-accent px-3 py-2 text-xs font-medium text-primary">
@@ -100,7 +125,7 @@ export default async function SetResultPage({ searchParams }: Props) {
         </div>
       )}
 
-      <ul className="flex flex-col gap-2 md:grid md:grid-cols-2 md:items-start">
+      <ul className="flex flex-col gap-3 md:grid md:grid-cols-2 md:items-start">
         {items.map((item) => (
           <li key={item.id}>
             <QuestionCard
@@ -148,6 +173,21 @@ export default async function SetResultPage({ searchParams }: Props) {
           })),
         }}
       />
+
+      <p className="text-xs leading-relaxed text-muted">
+        {`Bab terlibat: ${generatedSet.babKod.map((k) => getChapter(k)?.nama ?? k).join(' · ')}`}
+      </p>
+
+      <p className="text-xs leading-relaxed text-muted">
+        Terjumpa soalan rosak teruk? Tangkap skrin dan laporkan di{' '}
+        <Link
+          href="/akaun#maklum-balas"
+          className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-2"
+        >
+          maklum balas
+        </Link>
+        .
+      </p>
     </div>
   )
 }

@@ -15,6 +15,12 @@ const whatsappUrl = DONATION_WHATSAPP_NUMBER
 export default function PrivasiPage() {
   return (
     <div className="flex flex-col gap-4 md:mx-auto md:w-full md:max-w-2xl">
+      <Link
+        href="/"
+        className="inline-flex min-h-11 w-fit items-center gap-1.5 self-start rounded-md px-1 text-sm font-semibold text-primary underline-offset-2 hover:underline"
+      >
+        <span aria-hidden="true">←</span> Laman utama
+      </Link>
       <PageTitle
         title="Dasar Privasi"
         description="Kemas kini terakhir: 25 Disember 2026. Dasar ini menerangkan cara SmartBank Study mengumpul dan menggunakan data anda."
@@ -74,8 +80,12 @@ export default function PrivasiPage() {
             Hubungi WhatsApp
           </a>
         ) : null}
-        <p className="text-xs leading-relaxed text-muted">
-          Sila baca juga <Link href="/terma" className="font-semibold text-primary underline">Terma Perkhidmatan</Link>.
+        <p className="flex flex-wrap items-center gap-1 text-xs leading-relaxed text-muted">
+          <span>Sila baca juga</span>
+          <Link href="/terma" className="inline-flex min-h-11 items-center font-semibold text-primary underline">
+            Terma Perkhidmatan
+          </Link>
+          <span>.</span>
         </p>
       </section>
     </div>

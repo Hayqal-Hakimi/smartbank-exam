@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/auth'
-import { handleApiError } from '@/lib/api-helpers'
+import { handleApiError, verifySameOrigin, withNoStore } from '@/lib/api-helpers'
 import { prisma } from '@/lib/prisma'
 import { PLAN_POLICIES } from '@/lib/config'
 import { getEffectivePlan } from '@/lib/quota'
@@ -11,34 +11,17 @@ const saveSetSchema = z.object({
   nama: z.string().trim().min(1).max(120),
 })
 
-export async function GET() {
-  try {
-    const session = await auth()
-    if (!session?.user?.id) {
-      return NextResponse.json(
-        { error: 'Sila log masuk untuk meneruskan.', code: 'UNAUTHORIZED' },
-        { status: 401 },
-      )
-    }
-
-    const savedSets = await prisma.savedSet.findMany({
-      where: { userId: session.user.id },
-      orderBy: { createdAt: 'desc' },
-    })
-
-    return NextResponse.json({ savedSets })
-  } catch (err) {
-    return handleApiError(err)
-  }
-}
-
 export async function POST(request: NextRequest) {
   try {
+    const badOrigin = verifySameOrigin(request)
+    if (badOrigin) return badOrigin
     const session = await auth()
     if (!session?.user?.id) {
-      return NextResponse.json(
-        { error: 'Sila log masuk untuk meneruskan.', code: 'UNAUTHORIZED' },
-        { status: 401 },
+      return withNoStore(
+        NextResponse.json(
+          { error: 'Sila log masuk untuk meneruskan.', code: 'UNAUTHORIZED' },
+          { status: 401 },
+        ),
       )
     }
     const userId = session.user.id
@@ -48,9 +31,11 @@ export async function POST(request: NextRequest) {
       select: { plan: true, planExpiresAt: true },
     })
     if (!user) {
-      return NextResponse.json(
-        { error: 'Sila log masuk untuk meneruskan.', code: 'UNAUTHORIZED' },
-        { status: 401 },
+      return withNoStore(
+        NextResponse.json(
+          { error: 'Sila log masuk untuk meneruskan.', code: 'UNAUTHORIZED' },
+          { status: 401 },
+        ),
       )
     }
 
@@ -59,12 +44,14 @@ export async function POST(request: NextRequest) {
         ? 'MAX'
         : getEffectivePlan(user.plan, user.planExpiresAt)
     if (!PLAN_POLICIES[effectivePlan].allowSaveSet) {
-      return NextResponse.json(
-        {
-          error: 'Simpan set hanya tersedia untuk pelan MAX.',
-          code: 'PLAN_REQUIRED',
-        },
-        { status: 403 },
+      return withNoStore(
+        NextResponse.json(
+          {
+            error: 'Simpan set hanya tersedia untuk pelan MAX.',
+            code: 'PLAN_REQUIRED',
+          },
+          { status: 403 },
+        ),
       )
     }
 
@@ -76,9 +63,8 @@ export async function POST(request: NextRequest) {
       select: { id: true, jumlahMarkah: true },
     })
     if (!generatedSet) {
-      return NextResponse.json(
-        { error: 'Set soalan tidak ditemui.' },
-        { status: 404 },
+      return withNoStore(
+        NextResponse.json({ error: 'Set soalan tidak ditemui.' }, { status: 404 }),
       )
     }
 
@@ -91,8 +77,13 @@ export async function POST(request: NextRequest) {
       },
     })
 
-    return NextResponse.json({ savedSet }, { status: 201 })
+    return withNoStore(NextResponse.json({ savedSet }, { status: 201 }))
   } catch (err) {
+    if ((err as { code?: string }).code === 'P2002') {
+      return withNoStore(
+        NextResponse.json({ error: 'Set ini sudah disimpan.' }, { status: 409 }),
+      )
+    }
     return handleApiError(err)
   }
 }

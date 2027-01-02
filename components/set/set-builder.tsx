@@ -72,6 +72,7 @@ export function SetBuilder({ initialChapters, initialAccount }: Props) {
   const [account, setAccount] = useState<AccountData | null>(initialAccount ?? null)
   const [loading, setLoading] = useState(false)
   const [ralat, setRalat] = useState<string | null>(null)
+  const [akaunHref, setAkaunHref] = useState<string | null>(null)
 
   useEffect(() => {
     let batal = false
@@ -116,6 +117,7 @@ export function SetBuilder({ initialChapters, initialAccount }: Props) {
     if (!sedia || loading) return
     setLoading(true)
     setRalat(null)
+    setAkaunHref(null)
     try {
       const res = await fetch('/api/sets/generate', {
         method: 'POST',
@@ -131,6 +133,7 @@ export function SetBuilder({ initialChapters, initialAccount }: Props) {
 
       if (res.status === 401) {
         setRalat('Sila log masuk dengan Google di halaman Akaun dahulu.')
+        setAkaunHref('/akaun?callbackUrl=%2Fmatematik%2Fset')
         return
       }
 
@@ -142,6 +145,9 @@ export function SetBuilder({ initialChapters, initialAccount }: Props) {
         return
       }
 
+      if (data?.code === 'QUOTA_EXCEEDED' || data?.code === 'DEVICE_CAP_REACHED') {
+        setAkaunHref('/akaun')
+      }
       setRalat(data?.error || 'Gagal menjana set soalan. Cuba lagi.')
     } catch {
       setRalat('Ralat rangkaian. Semak sambungan dan cuba lagi.')
@@ -154,13 +160,13 @@ export function SetBuilder({ initialChapters, initialAccount }: Props) {
     <div className="flex flex-1 flex-col gap-4">
       <Link
         href="/"
-        className="inline-flex h-9 w-fit items-center gap-1.5 rounded-md border bg-surface px-3 text-[13px] font-semibold text-primary transition-[color,background-color,border-color,transform] duration-150 hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-safe:active:scale-[0.98] motion-reduce:transition-none"
+        className="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-md border bg-surface px-3 text-[13px] font-semibold text-primary transition-[color,background-color,border-color,transform] duration-150 hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-safe:active:scale-[0.98] motion-reduce:transition-none"
       >
         <ArrowLeft className="size-4" aria-hidden="true" />
         Laman utama
       </Link>
       <PageTitle title="Set Soalan" description="Pilih 1–6 bab, pilih jenis set, kemudian lihat soalan." />
-      <StepIndicator current={jenisSet ? 2 : 1} />
+      <StepIndicator current={babDipilih.length > 0 && jenisSet ? 2 : 1} />
 
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_22rem] md:items-start">
         <ChapterAccordion
@@ -191,6 +197,7 @@ export function SetBuilder({ initialChapters, initialAccount }: Props) {
         sedia={sedia}
         nota={babDipilih.length === 0 ? 'Pilih sekurang-kurangnya 1 bab.' : 'Pilih jenis set.'}
         error={ralat}
+        akaunHref={akaunHref}
         quota={quotaView}
       />
     </div>

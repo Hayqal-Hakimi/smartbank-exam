@@ -83,8 +83,8 @@ function KotakPengenalan() {
         aria-hidden="true"
         className="absolute left-[380px] top-6 hidden h-36 w-px bg-border lg:block"
       />
-      <div className="flex h-full flex-col pt-3 pl-9 pr-7 lg:block lg:pt-[22px] lg:pl-16 lg:pr-6">
-        <div className="order-1 flex h-6 items-center justify-between lg:w-[292px] lg:items-start">
+      <div className="flex h-full flex-col pt-3 pl-5 pr-5 lg:block lg:pt-[22px] lg:pl-16 lg:pr-6">
+        <div className="flex h-6 items-center justify-between lg:w-[292px] lg:items-start">
           <p className="text-[11px] font-bold leading-[1.4] tracking-[0.06em] text-primary lg:mt-0.5">
             SELAMAT DATANG
           </p>
@@ -93,21 +93,17 @@ function KotakPengenalan() {
           </span>
         </div>
 
-        <p className="order-2 mt-[3px] text-[22px] font-bold leading-[1.18] lg:mt-1 lg:text-[26px]">
+        <p className="mt-[3px] text-[22px] font-bold leading-[1.18] lg:mt-1 lg:text-[26px]">
           SmartBank Study
         </p>
-        <p className="order-3 mt-1 text-xs leading-[1.45] text-muted lg:mt-1.5 lg:w-[292px] lg:text-[13px]">
-          Bank soalan Peperiksaan sebenar untuk praktik ikut subjek dan bab. Mulakan dengan
+        <p className="mt-1 text-xs leading-[1.45] text-muted lg:mt-1.5 lg:w-[292px] lg:text-[13px]">
+          Bank soalan peperiksaan sebenar untuk berlatih ikut subjek dan bab. Mulakan dengan
           Matematik; subjek lain akan ditambah berperingkat.
         </p>
 
-        <div aria-hidden="true" className="order-4 mt-0.5 h-px w-full bg-border lg:hidden" />
+        <div aria-hidden="true" className="mt-0.5 h-px w-full bg-border lg:hidden" />
 
-        <p className="order-7 mt-[7px] flex h-10 w-full items-center justify-center rounded-md border border-primary bg-accent px-3 text-center text-xs font-bold leading-[1.4] text-primary lg:mt-3.5 lg:w-[292px] lg:text-[13px]">
-          Sila pilih bab yang di listkan
-        </p>
-
-        <div className="order-5 mt-[5px] grid grid-cols-2 gap-x-2 lg:absolute lg:left-[404px] lg:top-6 lg:mt-0 lg:block lg:w-[152px]">
+        <div className="mt-[5px] grid grid-cols-1 gap-3 sm:grid-cols-2 lg:absolute lg:left-[404px] lg:top-6 lg:mt-0 lg:block lg:w-[152px]">
           <p className="hidden text-[11px] font-bold leading-[1.4] tracking-[0.06em] text-primary lg:block">
             CARA PRAKTIK
           </p>
@@ -116,7 +112,7 @@ function KotakPengenalan() {
               Soalan Pantas
             </p>
             <p className="mt-0.5 text-[11.5px] leading-[1.4] text-muted lg:text-xs lg:leading-[1.45]">
-              Satu soalan sepintas lalu, jawapan serta-merta.
+              Set ringkas 3 hingga 9 soalan untuk latihan pantas.
             </p>
           </div>
           <div className="lg:mt-2.5">
@@ -124,18 +120,22 @@ function KotakPengenalan() {
               Set Soalan
             </p>
             <p className="mt-0.5 text-[11.5px] leading-[1.4] text-muted lg:text-xs lg:leading-[1.45]">
-              Ikut bab atau kertas tahun lepas, masa sebenar.
+              Bina set penuh 40 soalan atau 100 markah ikut bab.
             </p>
           </div>
         </div>
 
-        <div className="order-6 mt-[5px] rounded-md bg-warn-bg px-2.5 py-2 text-warn lg:mt-4 lg:px-[14px] lg:pt-[11px] lg:pb-[10px]">
+        <div className="mt-[5px] rounded-md bg-warn-bg px-2.5 py-2 text-warn lg:mt-4 lg:px-[14px] lg:pt-[11px] lg:pb-[10px]">
           <p className="text-[11px] font-bold leading-[1.4] tracking-[0.06em]">NOTA PEMBANGUNAN</p>
           <p className="mt-[3px] text-[11px] leading-[1.4] lg:text-xs lg:leading-[1.45]">
             SmartBank Study masih dalam fasa pembangunan. Jika terjumpa kerosakan pada soalan atau
-            laman web? Maklumkan kepada kami melalui WhatsApp di halaman Akaun.
+            laman web, maklumkan melalui WhatsApp di halaman Akaun.
           </p>
         </div>
+
+        <p className="mt-2 text-xs font-semibold leading-relaxed text-primary lg:mt-3.5 lg:w-[292px] lg:text-sm">
+          Pilih subjek daripada senarai untuk mula berlatih.
+        </p>
       </div>
     </>
   )
@@ -489,18 +489,18 @@ export function PilihSubjek({ jumlahSoalan, bilanganBab }: Props) {
             tabIndex={-1}
             aria-label={intro ? 'Pengenalan SmartBank Study' : `Subjek aktif: ${hero.nama}`}
             className={cn(
-              'relative overflow-hidden rounded-lg border bg-surface',
-              intro ? 'h-[344px] lg:h-[320px]' : 'h-[316px] lg:h-[320px]',
+              'relative flex flex-col rounded-lg border bg-surface',
+              intro ? 'min-h-[344px] lg:min-h-[320px]' : 'min-h-[316px] lg:min-h-[320px]',
               !intro && hero.tersedia && 'vt-matematik-kad',
             )}
           >
-            <div aria-hidden="true" className="absolute inset-y-0 left-5 w-px bg-border lg:left-10" />
+            <div aria-hidden="true" className="absolute inset-y-0 left-5 hidden w-px bg-border lg:block lg:left-10" />
 
             {intro ? (
               <KotakPengenalan />
             ) : (
               <>
-                <div className="pt-[22px] pl-9 pr-7 lg:pt-7 lg:pl-16 lg:pr-0">
+                <div className="pt-[22px] pl-5 pr-5 lg:pt-7 lg:pl-16 lg:pr-0">
                   <p className="text-[11px] font-bold leading-[1.4] tracking-[0.06em] text-primary">
                     {`KOD ${hero.kertas} · ${hero.nama.toUpperCase()}`}
                   </p>
@@ -524,20 +524,20 @@ export function PilihSubjek({ jumlahSoalan, bilanganBab }: Props) {
 
                 <div
                   aria-hidden="true"
-                  className="ml-9 mr-7 mt-[11px] h-px bg-border lg:hidden"
+                  className="mx-5 mt-[11px] h-px bg-border lg:hidden"
                 />
 
-                <div className="mt-3 pl-9 pr-7 lg:absolute lg:left-[404px] lg:top-7 lg:mt-0 lg:w-[152px] lg:pl-0 lg:pr-0">
+                <div className="mt-3 pl-5 pr-5 lg:absolute lg:left-[404px] lg:top-7 lg:mt-0 lg:w-[152px] lg:pl-0 lg:pr-0">
                   <p className="hidden text-[11px] font-bold leading-[1.4] tracking-[0.06em] text-primary lg:block">
                     DUA CARA PRAKTIK
                   </p>
                   <p className="text-[15px] font-semibold leading-[1.3] lg:mt-3">Soalan Pantas</p>
                   <p className="mt-0.5 text-xs leading-[1.5] text-muted">
-                    Satu soalan sepintas lalu, jawapan serta-merta.
+                    Set ringkas 3 hingga 9 soalan untuk latihan pantas.
                   </p>
                   <p className="mt-2 text-[15px] font-semibold leading-[1.3] lg:mt-4">Set Soalan</p>
                   <p className="mt-0.5 text-xs leading-[1.5] text-muted">
-                    Ikut bab atau kertas tahun lepas, masa sebenar.
+                    Bina set penuh 40 soalan atau 100 markah ikut bab.
                   </p>
                 </div>
 
@@ -546,25 +546,21 @@ export function PilihSubjek({ jumlahSoalan, bilanganBab }: Props) {
                   className="absolute left-[380px] top-7 hidden h-[264px] w-px bg-border lg:block"
                 />
 
-                {hero.tersedia && hero.href ? (
-                  <MorphLink
-                    href={hero.href}
-                    morph="matematik"
-                    className={cn(
-                      buttonVariants(),
-                      'absolute left-9 top-[258px] h-11 w-[168px] px-0 lg:left-16 lg:top-[244px]',
-                    )}
-                  >
-                    Mula praktik <span aria-hidden="true">→</span>
-                  </MorphLink>
-                ) : (
-                  <Button
-                    disabled
-                    className="absolute left-9 top-[258px] h-11 w-[168px] px-0 lg:left-16 lg:top-[244px]"
-                  >
-                    Belum dibuka
-                  </Button>
-                )}
+                <div className="mt-auto px-5 pb-4 pt-4 lg:px-16 lg:pb-6">
+                  {hero.tersedia && hero.href ? (
+                    <MorphLink
+                      href={hero.href}
+                      morph="matematik"
+                      className={cn(buttonVariants(), 'h-11 w-[168px] px-0')}
+                    >
+                      Mula praktik <span aria-hidden="true">→</span>
+                    </MorphLink>
+                  ) : (
+                    <Button disabled className="h-11 w-[168px] px-0">
+                      Belum dibuka
+                    </Button>
+                  )}
+                </div>
               </>
             )}
           </section>
@@ -589,15 +585,15 @@ export function PilihSubjek({ jumlahSoalan, bilanganBab }: Props) {
                   if (el) barisRef.current.set(s.id, el)
                   else barisRef.current.delete(s.id)
                 }}
-                className="h-11 border-b border-border"
+                className="min-h-11 border-b border-border"
               >
                 <button
                   type="button"
                   onClick={(e) => pilih(s.id, e.detail === 0)}
                   aria-label={`Pilih ${s.nama}${s.tersedia ? ', tersedia' : ', akan datang'}`}
-                  className="-mx-2 flex h-full w-[calc(100%+1rem)] items-center rounded-md px-2 text-left transition-colors duration-150 hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none"
+                  className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center rounded-md px-2 py-2 text-left transition-colors duration-150 hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none"
                 >
-                  <span className="w-12 shrink-0 text-[11px] font-bold leading-[1.4] tracking-[0.04em] text-primary lg:w-14">
+                  <span className="w-14 shrink-0 text-[11px] font-bold leading-[1.4] tracking-[0.04em] text-primary">
                     {s.kod}
                   </span>
                   <span className="flex-1 text-[15px] font-semibold leading-[1.3]">{s.nama}</span>

@@ -1,8 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/auth'
-import { attachDeviceCookie, getRequestMeta, handleApiError } from '@/lib/api-helpers'
+import {
+  attachDeviceCookie,
+  getRequestMeta,
+  handleApiError,
+  verifySameOrigin,
+  withNoStore,
+} from '@/lib/api-helpers'
 import { isValidChapterCode } from '@/lib/chapters'
+import { APP_CONFIG } from '@/lib/config'
 import { QuotaError, consumeQuotaAndRun } from '@/lib/quota'
 import { selectQuestionsForSet } from '@/lib/set-generator'
 
@@ -40,14 +47,18 @@ const generateSetSchema = z
 
 export async function POST(request: NextRequest) {
   try {
+    const badOrigin = verifySameOrigin(request)
+    if (badOrigin) return badOrigin
     const session = await auth()
     if (!session?.user?.id) {
-      return NextResponse.json(
-        {
-          error: 'Sila log masuk dengan Google untuk menjana set soalan.',
-          code: 'UNAUTHORIZED',
-        },
-        { status: 401 },
+      return withNoStore(
+        NextResponse.json(
+          {
+            error: 'Sila log masuk dengan Google untuk menjana set soalan.',
+            code: 'UNAUTHORIZED',
+          },
+          { status: 401 },
+        ),
       )
     }
     const userId = session.user.id
@@ -56,6 +67,14 @@ export async function POST(request: NextRequest) {
     const data = generateSetSchema.parse(body)
 
     const meta = await getRequestMeta()
+    if (!APP_CONFIG.localTest && !meta.fingerprint) {
+      return withNoStore(
+        NextResponse.json(
+          { error: 'Pengesahan pelayar diperlukan. Muat semula halaman dan cuba lagi.' },
+          { status: 400 },
+        ),
+      )
+    }
     const { result, quota } = await consumeQuotaAndRun(
       {
         userId,
@@ -111,17 +130,17 @@ export async function POST(request: NextRequest) {
 
         if (!selection.stokCukup) {
           throw new QuotaError(
-            'QUOTA_EXCEEDED',
+            'STOCK_INSUFFICIENT',
             selection.kekurangan ?? 'Baki soalan tidak cukup. Kuota tidak ditolak.',
-            409,
+            422,
           )
         }
 
         if (selection.items.length === 0) {
           throw new QuotaError(
-            'QUOTA_EXCEEDED',
+            'STOCK_INSUFFICIENT',
             'Tiada soalan memenuhi pilihan ini. Kuota tidak ditolak.',
-            404,
+            422,
           )
         }
 
@@ -156,7 +175,7 @@ export async function POST(request: NextRequest) {
     )
 
     const res = NextResponse.json({ setId: result.id, quota }, { status: 201 })
-    return attachDeviceCookie(res, meta.deviceToken, meta.isNewDeviceCookie)
+    return withNoStore(attachDeviceCookie(res, meta.deviceToken, meta.isNewDeviceCookie))
   } catch (err) {
     return handleApiError(err)
   }

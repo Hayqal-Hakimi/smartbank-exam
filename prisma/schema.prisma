@@ -199,6 +199,7 @@ model SavedSet {
   generatedSet GeneratedSet @relation(fields: [generatedSetId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+  @@unique([userId, generatedSetId])
   @@map("saved_sets")
 }
 

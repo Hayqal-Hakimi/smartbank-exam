@@ -1,7 +1,7 @@
 import { cookies, headers } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
-import { APP_CONFIG } from '@/lib/config'
+import { APP_CONFIG, SITE_URL } from '@/lib/config'
 import { getClientIp, QuotaError } from '@/lib/quota'
 
 export async function getRequestMeta() {
@@ -33,16 +33,45 @@ export function attachDeviceCookie(res: NextResponse, deviceToken: string, isNew
   return res
 }
 
+export function withNoStore(res: NextResponse): NextResponse {
+  res.headers.set('Cache-Control', 'private, no-store')
+  return res
+}
+
+export function verifySameOrigin(request: Request): NextResponse | null {
+  const fetchSite = request.headers.get('sec-fetch-site')
+  if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') {
+    return withNoStore(NextResponse.json({ error: 'Permintaan rentas asal ditolak.' }, { status: 403 }))
+  }
+  const origin = request.headers.get('origin')
+  if (origin) {
+    const expectedHost =
+      request.headers.get('x-forwarded-host') ??
+      request.headers.get('host') ??
+      new URL(SITE_URL).host
+    try {
+      const originHost = new URL(origin).host
+      if (originHost !== expectedHost && originHost !== new URL(SITE_URL).host) {
+        return withNoStore(NextResponse.json({ error: 'Permintaan rentas asal ditolak.' }, { status: 403 }))
+      }
+    } catch {
+      return withNoStore(NextResponse.json({ error: 'Permintaan rentas asal ditolak.' }, { status: 403 }))
+    }
+  }
+  return null
+}
+
 export function handleApiError(err: unknown) {
   if (err instanceof QuotaError) {
-    return NextResponse.json({ error: err.message, code: err.code }, { status: err.status })
+    return withNoStore(
+      NextResponse.json({ error: err.message, code: err.code }, { status: err.status }),
+    )
   }
   if (err instanceof ZodError) {
-    return NextResponse.json(
-      { error: 'Input tidak sah.', issues: err.issues },
-      { status: 400 },
+    return withNoStore(
+      NextResponse.json({ error: 'Input tidak sah.', issues: err.issues }, { status: 400 }),
     )
   }
   console.error('API Error:', err)
-  return NextResponse.json({ error: 'Ralat pelayan dalaman.' }, { status: 500 })
+  return withNoStore(NextResponse.json({ error: 'Ralat pelayan dalaman.' }, { status: 500 }))
 }

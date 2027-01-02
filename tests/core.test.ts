@@ -1,11 +1,19 @@
 import assert from 'node:assert/strict'
-import { computeQuotaSummary, getEffectivePlan, isAdminEmail, isAdminUser } from '../lib/quota'
+import { computeQuotaSummary, getEffectivePlan, isAdminEmail, isAdminUser, QuotaError } from '../lib/quota'
+import { PLAN_POLICIES } from '../lib/config'
 import { buildImejUrl, buildPdfManifest, R2_PDF_MANIFEST_EXPIRY_SECONDS, signedR2GetUrl } from '../lib/r2'
 import { searchChapterKeywords } from '../lib/kamus'
 import { isQuestionEligible, selectQuestionsForSet, type QuestionCandidate } from '../lib/set-generator'
 import { zumAwalLebarPenuh } from '../lib/imej-zum'
 import { formatWaktuMY } from '../lib/format'
-import { pdfProgressTotals, pdfRowState, pickCutRow, type PdfProgress } from '../lib/pdf-browser'
+import {
+  pdfProgressTotals,
+  pdfRowState,
+  pickCutRow,
+  getImageDimensions,
+  triggerDownload,
+  type PdfProgress,
+} from '../lib/pdf-browser'
 import { formatAdminPaymentDm, signQrToken, verifyQrToken } from '../lib/telegram'
 import { normalisasiSubjek, sudahLihatPengenalan, susunanSenarai } from '../lib/subjek'
 
@@ -500,6 +508,53 @@ const hoursAhead = (h: number) => new Date(NOW.getTime() + h * 3600 * 1000)
     susunanSenarai('matematik').map((s) => s.kod),
     ['BM', 'BI', 'SEJ', 'PI', 'SAINS'],
   )
+}
+
+// --- Label pelan BM: harga & tempoh 28 hari / 1 hari ---
+{
+  assert.equal(PLAN_POLICIES.PRO.hargaLabel, 'RM5 / 28 hari')
+  assert.equal(PLAN_POLICIES.MAX.hargaLabel, 'RM8 / 28 hari')
+  assert.equal(PLAN_POLICIES.PERCUMA.windowLabel, 'reset setiap 5 hari')
+  assert.equal(PLAN_POLICIES.PRO.windowLabel, 'reset setiap 2 hari')
+  assert.equal(PLAN_POLICIES.MAX.windowLabel, 'reset setiap 1 hari')
+  assert.ok(PLAN_POLICIES.MAX.features.includes('9 Soalan Pantas / 1 hari'))
+
+  // STOCK_INSUFFICIENT ialah kod ralat kuota 422 yang berasingan.
+  const stockErr = new QuotaError('STOCK_INSUFFICIENT', 'Stok soalan tidak cukup.', 422)
+  assert.equal(stockErr.code, 'STOCK_INSUFFICIENT')
+  assert.equal(stockErr.status, 422)
+}
+
+// --- Dimensi imej dari header bait (PNG/JPEG) tanpa nyahkod bitmap ---
+{
+  // PNG: tandatangan 8 bait + panjang 4 + 'IHDR' + lebar 4 + tinggi 4 (big-endian).
+  const png = new Uint8Array(24)
+  png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0)
+  png.set([0x49, 0x48, 0x44, 0x52], 12)
+  new DataView(png.buffer).setUint32(16, 640, false)
+  new DataView(png.buffer).setUint32(20, 480, false)
+  assert.deepEqual(getImageDimensions(png.buffer, 'png'), { width: 640, height: 480 })
+
+  // PNG rosak / bukan IHDR -> null (fallback ke createImageBitmap).
+  assert.equal(getImageDimensions(new Uint8Array(10).buffer, 'png'), null)
+  const pngBad = png.slice()
+  pngBad[12] = 0x00
+  assert.equal(getImageDimensions(pngBad.buffer, 'png'), null)
+
+  // JPEG: SOI + APP0 (panjang 16) + SOF0 (panjang 17) tinggi 480 lebar 640.
+  const jpeg = new Uint8Array([
+    0xff, 0xd8,
+    0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01,
+    0x00, 0x01, 0x00, 0x00,
+    0xff, 0xc0, 0x00, 0x11, 0x08, 0x01, 0xe0, 0x02, 0x80, 0x03, 0x01, 0x22, 0x00, 0x02,
+    0x11, 0x01, 0x03, 0x11, 0x01,
+  ])
+  assert.deepEqual(getImageDimensions(jpeg.buffer, 'jpeg'), { width: 640, height: 480 })
+
+  // Bukan JPEG/WebP -> null; triggerDownload selamat dalam Node (tiada document).
+  assert.equal(getImageDimensions(new Uint8Array([1, 2, 3, 4]).buffer, 'jpeg'), null)
+  assert.equal(getImageDimensions(png.buffer, 'webp'), null)
+  assert.equal(triggerDownload(new Uint8Array([1]), 'x.pdf'), undefined)
 }
 
 console.log('Semua ujian unit teras (kuota tetap 3 pelan, admin tanpa had, R2, kamus, bab, set-generator, zum, PDF) LULUS!')

@@ -12,11 +12,10 @@ const geist = Geist({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: 'SmartBank Study — Bank Soalan Sebenar',
-  description: 'Bank soalan Peperiksaan sebenar untuk praktik ikut subjek dan bab.',
-  generator: 'v0.app',
+  description: 'Bank soalan peperiksaan sebenar untuk praktik ikut subjek dan bab.',
   openGraph: {
     title: 'SmartBank Study — Bank Soalan Sebenar',
-    description: 'Bank soalan Peperiksaan sebenar untuk praktik ikut subjek dan bab.',
+    description: 'Bank soalan peperiksaan sebenar untuk praktik ikut subjek dan bab.',
     siteName: 'SmartBank Study',
     locale: 'ms_MY',
     type: 'website',

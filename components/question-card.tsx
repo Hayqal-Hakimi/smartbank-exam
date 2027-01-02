@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import type { JenisJawapan } from '@/lib/sets'
 import { AnswerBadge, ChapterChip, NeutralChip, QuestionImagePlaceholder } from '@/components/shared'
@@ -28,6 +29,7 @@ export function QuestionCard({
   query?: string
   watermark?: string
 }) {
+  const [imgErr, setImgErr] = useState(false)
   const imejUrl = question.adaImej
     ? `/api/imej/${encodeURIComponent(question.id)}?jenis=soalan${query ? `&${query.replace(/^\?/, '')}` : ''}`
     : null
@@ -42,13 +44,14 @@ export function QuestionCard({
       href={`/soalan/${encodeURIComponent(question.id)}${query}`}
       className="flex h-full min-h-24 gap-3 rounded-lg border bg-surface p-3 transition-[color,background-color,border-color,transform] duration-150 hover:border-primary motion-safe:active:scale-[0.98] motion-reduce:transition-none"
     >
-      {imejUrl ? (
+      {imejUrl && !imgErr ? (
         <span className="imej-lindungi relative block aspect-[3/4] w-16 shrink-0 self-start overflow-hidden rounded-md border bg-surface-2">
           <img
             src={imejUrl}
             alt={`Pratonton ${question.paparanKertas}`}
             loading="lazy"
             draggable={false}
+            onError={() => setImgErr(true)}
             onContextMenu={(event) => event.preventDefault()}
             className="imej-lindungi size-full object-cover object-top select-none"
           />
@@ -79,18 +82,5 @@ export function QuestionCard({
         </div>
       </div>
     </Link>
-  )
-}
-
-export function QuestionCardSkeleton() {
-  return (
-    <div aria-hidden="true" className="flex min-h-24 gap-3 rounded-lg border border-dashed bg-surface p-3">
-      <div className="aspect-[3/4] w-16 shrink-0 rounded-md bg-surface-2" />
-      <div className="flex flex-1 flex-col gap-2">
-        <div className="h-4 w-3/4 rounded-sm bg-surface-2" />
-        <div className="h-3 w-1/3 rounded-sm bg-surface-2" />
-        <div className="h-6 w-1/2 rounded-sm bg-surface-2" />
-      </div>
-    </div>
   )
 }

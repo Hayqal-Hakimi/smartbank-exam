@@ -6,6 +6,8 @@ import {
   generateBrowserPdfs,
   pdfProgressTotals,
   pdfRowState,
+  triggerDownload,
+  type PdfDownloadFile,
   type PdfProgress,
   type PdfProgressPhase,
   type PdfRowState,
@@ -135,6 +137,7 @@ export function PdfActions({
   const [showSaveInput, setShowSaveInput] = useState(false)
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [manualFiles, setManualFiles] = useState<PdfDownloadFile[]>([])
 
   async function handleGeneratePdf() {
     const totals = pdfProgressTotals(payload.items)
@@ -148,25 +151,36 @@ export function PdfActions({
     })
     setErrorMsg(null)
     setStatusMsg(null)
+    setManualFiles([])
     try {
       const res = await fetch(`/api/sets/${encodeURIComponent(payload.id)}/pdf`, {
         method: 'POST',
         headers: { ...(await fingerprintHeaders()) },
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => null)
       if (!res.ok) {
-        setErrorMsg(data.error || 'Gagal mengesahkan kuota PDF.')
+        setErrorMsg(data?.error || 'Gagal mengesahkan kuota PDF.')
         return
       }
-      if (typeof data.manifest !== 'object' || data.manifest === null) {
+      if (!data || typeof data.manifest !== 'object' || data.manifest === null) {
         setErrorMsg('Manifest imej tidak lengkap. Sila cuba lagi.')
         return
       }
-      await generateBrowserPdfs(payload, { manifest: data.manifest, onProgress: setProgress })
+      const pdfRes = await generateBrowserPdfs(payload, {
+        manifest: data.manifest,
+        onProgress: setProgress,
+      })
+      setManualFiles(pdfRes.files)
+      if (pdfRes.failedImages > 0) {
+        setErrorMsg(
+          `Amaran: ${pdfRes.failedImages} imej gagal dimuat turun dari pelayan. Semak fail atau muat turun semula jika perlu.`,
+        )
+        return
+      }
       setStatusMsg(
-        data.quota.pdfLimit === null
+        data.quota?.pdfLimit === null
           ? '2 fail PDF (Soalan & Skema) dimuat turun. PDF tanpa had.'
-          : `2 fail PDF (Soalan & Skema) dimuat turun. Baki PDF: ${data.quota.pdfRemaining}/${data.quota.pdfLimit}.`,
+          : `2 fail PDF (Soalan & Skema) dimuat turun. Baki PDF: ${data.quota?.pdfRemaining ?? '-'}/${data.quota?.pdfLimit ?? '-'}.`,
       )
     } catch {
       setErrorMsg('Ralat menjana fail PDF dalam pelayar.')
@@ -177,10 +191,6 @@ export function PdfActions({
   }
 
   async function handleSaveSet() {
-    if (!canSaveSet) {
-      setErrorMsg('Simpan set hanya untuk pelan MAX.')
-      return
-    }
     if (!showSaveInput) {
       setShowSaveInput(true)
       return
@@ -198,9 +208,9 @@ export function PdfActions({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ generatedSetId: payload.id, nama: cleanName }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => null)
       if (!res.ok) {
-        setErrorMsg(data.error || 'Gagal menyimpan set.')
+        setErrorMsg(data?.error || 'Gagal menyimpan set.')
         return
       }
       setSaved(true)
@@ -214,7 +224,7 @@ export function PdfActions({
   }
 
   return (
-    <div className="sticky bottom-16 z-10 -mx-4 flex flex-col gap-2 border-t bg-surface px-4 py-3 md:bottom-0 md:-mx-6 md:px-6">
+    <div className="sticky bottom-0 z-10 mt-auto -mx-4 flex flex-col gap-2 border-t bg-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:-mx-6 md:px-6">
       {pdfBusy && progress ? (
         <PdfProgressPanel progress={progress} />
       ) : (
@@ -268,7 +278,26 @@ export function PdfActions({
               {statusMsg}
             </p>
           )}
-          {errorMsg && <p className="text-xs font-medium text-warn">{errorMsg}</p>}
+          {errorMsg && (
+            <p role="alert" className="text-xs font-medium text-danger">
+              {errorMsg}
+            </p>
+          )}
+          {manualFiles.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+              <span>Muat turun manual:</span>
+              {manualFiles.map((file) => (
+                <button
+                  key={file.filename}
+                  type="button"
+                  onClick={() => triggerDownload(file.bytes, file.filename)}
+                  className="min-h-11 rounded-md border px-3 font-semibold text-primary hover:bg-accent"
+                >
+                  {file.label}
+                </button>
+              ))}
+            </div>
+          )}
         </>
       )}
     </div>

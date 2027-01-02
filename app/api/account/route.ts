@@ -3,16 +3,23 @@ import { auth } from '@/auth'
 import { APP_CONFIG, PLAN_POLICIES } from '@/lib/config'
 import { prisma } from '@/lib/prisma'
 import { getUserQuotaStatus } from '@/lib/quota'
-import { attachDeviceCookie, handleApiError, getRequestMeta } from '@/lib/api-helpers'
+import {
+  attachDeviceCookie,
+  handleApiError,
+  getRequestMeta,
+  withNoStore,
+} from '@/lib/api-helpers'
 
 export async function GET() {
   try {
     const session = await auth()
     if (!session?.user) {
-      return NextResponse.json({
-        authenticated: false,
-        freePolicy: PLAN_POLICIES.PERCUMA,
-      })
+      return withNoStore(
+        NextResponse.json({
+          authenticated: false,
+          freePolicy: PLAN_POLICIES.PERCUMA,
+        }),
+      )
     }
 
     const userId = session.user.id
@@ -20,7 +27,7 @@ export async function GET() {
     let deviceToken = meta.deviceToken
     if (meta.isNewDeviceCookie && meta.fingerprint) {
       const shared = await prisma.userDevice.findFirst({
-        where: { fingerprint: meta.fingerprint },
+        where: { fingerprint: meta.fingerprint, revokedAt: null },
         orderBy: { createdAt: 'asc' },
         select: { deviceToken: true },
       })
@@ -29,7 +36,7 @@ export async function GET() {
     const [quota, devices, payments, savedSets] = await Promise.all([
       getUserQuotaStatus(userId, new Date(), { deviceToken, fingerprint: meta.fingerprint }),
       prisma.userDevice.findMany({
-        where: { userId },
+        where: { userId, revokedAt: null },
         orderBy: { lastSeenAt: 'desc' },
       }),
       prisma.paymentSubmission.findMany({
@@ -58,7 +65,7 @@ export async function GET() {
       savedSets,
       maxDevices: APP_CONFIG.maxDevicesPerUser,
     })
-    return attachDeviceCookie(res, deviceToken, meta.isNewDeviceCookie)
+    return withNoStore(attachDeviceCookie(res, deviceToken, meta.isNewDeviceCookie))
   } catch (err) {
     return handleApiError(err)
   }

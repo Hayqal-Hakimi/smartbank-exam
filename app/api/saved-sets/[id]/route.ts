@@ -1,18 +1,22 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/auth'
-import { handleApiError } from '@/lib/api-helpers'
+import { handleApiError, verifySameOrigin, withNoStore } from '@/lib/api-helpers'
 import { prisma } from '@/lib/prisma'
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
   try {
+    const badOrigin = verifySameOrigin(request)
+    if (badOrigin) return badOrigin
     const session = await auth()
     if (!session?.user?.id) {
-      return NextResponse.json(
-        { error: 'Sila log masuk untuk meneruskan.', code: 'UNAUTHORIZED' },
-        { status: 401 },
+      return withNoStore(
+        NextResponse.json(
+          { error: 'Sila log masuk untuk meneruskan.', code: 'UNAUTHORIZED' },
+          { status: 401 },
+        ),
       )
     }
 
@@ -22,13 +26,12 @@ export async function DELETE(
     })
 
     if (deleted.count === 0) {
-      return NextResponse.json(
-        { error: 'Set disimpan tidak ditemui.' },
-        { status: 404 },
+      return withNoStore(
+        NextResponse.json({ error: 'Set disimpan tidak ditemui.' }, { status: 404 }),
       )
     }
 
-    return NextResponse.json({ ok: true })
+    return withNoStore(NextResponse.json({ ok: true }))
   } catch (err) {
     return handleApiError(err)
   }

@@ -1,4 +1,4 @@
-import { Info, Lock } from 'lucide-react'
+import { Lock } from 'lucide-react'
 import type { JenisJawapan } from '@/lib/sets'
 import { cn } from '@/lib/utils'
 
@@ -75,7 +75,7 @@ export function QuestionImagePlaceholder({
   return (
     <div
       role="img"
-      aria-label={`Pemegang tempat ${label}`}
+      aria-label={`Tiada pratinjau ${label}`}
       className={cn(
         'flex aspect-[3/4] items-center justify-center rounded-md border border-dashed border-border bg-surface-2 p-1 text-center text-xs text-muted',
         className,
@@ -83,15 +83,6 @@ export function QuestionImagePlaceholder({
     >
       {label}
     </div>
-  )
-}
-
-export function DemoNote({ children = 'demo sahaja', className }: { children?: React.ReactNode; className?: string }) {
-  return (
-    <p className={cn('flex items-center gap-1 text-xs text-muted', className)}>
-      <Info className="size-3" aria-hidden="true" />
-      {children}
-    </p>
   )
 }
 
